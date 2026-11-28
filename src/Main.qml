@@ -66,6 +66,10 @@ ApplicationWindow {
     // Columns on a first launch; after that, whichever view was used last.
     property string viewMode: "columns"
     property real zoom: 1
+    // Ctrl+B or F9 hides the sidebar, for the folders' room; it stays hidden
+    // between launches until shown again.
+    property bool sidebarShown: true
+    onSidebarShownChanged: if (!sidebarShown && sidebar.activeFocus && activePane) activePane.focusView()
 
     // The pane keys, the sidebar and the details go to.
     property var activePane: leftPane
@@ -85,6 +89,7 @@ ApplicationWindow {
     Settings {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
+        property alias sidebarShown: win.sidebarShown
     }
 
     // Ctrl+Alt+N: a second pane on the right, starting where the active
@@ -117,6 +122,7 @@ ApplicationWindow {
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: win.close() }
     Shortcut { sequence: "Ctrl+Alt+N"; enabled: !win.typing; onActivated: win.openSplit() }
     Shortcut { sequence: "Ctrl+W"; enabled: win.split; onActivated: win.closeSplit() }
+    Shortcut { sequences: ["Ctrl+B", "F9"]; enabled: !win.typing; onActivated: win.sidebarShown = !win.sidebarShown }
     // Tab moves the keyboard: sidebar, left pane and its details column
     // (while there's an app to pick there), right pane and its details, and
     // around. Shift+Tab goes back.
@@ -127,7 +133,7 @@ ApplicationWindow {
         const bar = chooserBar.item
         // Each pane, then its details, the same way round whichever has the
         // keyboard.
-        const stops = [sidebar]
+        const stops = sidebar.visible ? [sidebar] : []
         const details = []
         for (const pane of split ? [leftPane, rightPane] : [leftPane]) {
             stops.push(pane)
@@ -176,6 +182,7 @@ ApplicationWindow {
 
             Sidebar {
                 id: sidebar
+                visible: win.sidebarShown
                 target: win.activePane ? win.activePane.paneBackend : backend
                 onFinished: win.activePane.focusView()
                 onPlaceChosen: (path) => win.activePane.startAt(path)
@@ -187,11 +194,11 @@ ApplicationWindow {
                 Layout.preferredWidth: Math.round(190 * theme.textScale)
                 Layout.fillHeight: true
             }
-            Rectangle { Layout.topMargin: parent.parent.barHeight; Layout.fillHeight: true; implicitWidth: 1; color: Qt.alpha(theme.foreground, 0.12) }
+            Rectangle { visible: sidebar.visible; Layout.topMargin: parent.parent.barHeight; Layout.fillHeight: true; implicitWidth: 1; color: Qt.alpha(theme.foreground, 0.12) }
 
             FolderPane {
                 id: leftPane
-                barLeft: sidebar.width + 1
+                barLeft: sidebar.visible ? sidebar.width + 1 : 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 focus: true
