@@ -22,8 +22,23 @@ Rectangle {
             return
         }
         const page = flick.height - 40
-        const by = { [Qt.Key_Up]: -40, [Qt.Key_Down]: 40, [Qt.Key_PageUp]: -page, [Qt.Key_PageDown]: page,
-                     [Qt.Key_Home]: -flick.contentHeight, [Qt.Key_End]: flick.contentHeight }[event.key]
+        const half = Math.max(40, Math.round(page / 2))
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+        const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+        let by
+        if (ctrl && event.key === Qt.Key_D)
+            by = half
+        else if (ctrl && event.key === Qt.Key_U)
+            by = -half
+        else if (!ctrl && event.key === Qt.Key_J)
+            by = 40
+        else if (!ctrl && event.key === Qt.Key_K)
+            by = -40
+        else if (!ctrl && event.key === Qt.Key_G)
+            by = shift ? flick.contentHeight : -flick.contentHeight
+        else
+            by = { [Qt.Key_Up]: -40, [Qt.Key_Down]: 40, [Qt.Key_PageUp]: -page, [Qt.Key_PageDown]: page,
+                   [Qt.Key_Home]: -flick.contentHeight, [Qt.Key_End]: flick.contentHeight }[event.key]
         if (by === undefined)
             return
         flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + by))
@@ -38,35 +53,38 @@ Rectangle {
     readonly property bool mirrored: LayoutMirroring.enabled
     property var groups: [
         { title: qsTr("Moving around"), shortcuts: [
-            [qsTr("Move the selection"), [["←", "↑", "→", "↓"]]],
-            [qsTr("Into a folder / back out"), mirrored ? [["←"], ["→"]] : [["→"], ["←"]]],
+            [qsTr("Move the selection"), [["h", "j", "k", "l"], ["←", "↑", "→", "↓"]]],
+            [qsTr("Into a folder / back out"), mirrored ? [["h", "←"], ["l", "→"]] : [["l", "→"], ["h", "←"]]],
+            [qsTr("Top / bottom"), [["g", "g"], ["G"]]],
+            [qsTr("Half-page up / down"), [["Ctrl", "U"], ["Ctrl", "D"]]],
             [qsTr("A screenful up or down"), [["Page Up"], ["Page Down"]]],
-            [qsTr("Open"), [["⏎"]]],
-            [qsTr("Go to the parent folder"), [["Backspace"]]],
-            [qsTr("Back / forward"), [["Alt", "←"], ["Alt", "→"]]],
-            [qsTr("Go home"), [["Alt", "Home"]]],
+            [qsTr("Open"), [["o"], ["⏎"]]],
+            [qsTr("Go to the parent folder"), [["-"], ["Backspace"]]],
+            [qsTr("Back / forward"), [["H"], ["L"], ["Alt", "←"], ["Alt", "→"]]],
+            [qsTr("Go home"), [["g", "h"], ["Alt", "Home"]]],
             [qsTr("Type a path or a server's address"), [["Ctrl", "L"]]],
             [qsTr("Search this folder and below"), [["/"]]],
             [qsTr("Search by extension, alone or after a name"), [["/", "~ext:jpg,png"]]],
             [qsTr("Sidebar, panes and details"), [["Tab"], ["Shift", "Tab"]]]
         ]},
         { title: qsTr("Selecting"), shortcuts: [
-            [qsTr("Select a range"), [["Shift", "~" + qsTr("click")], ["Shift", "↑↓"]]],
+            [qsTr("Visual select"), [["v"]]],
+            [qsTr("Select a range"), [["Shift", "J", "K"], ["Shift", "~" + qsTr("click")], ["Shift", "↑↓"]]],
             [qsTr("Add or remove one"), [["Alt", "~" + qsTr("click")]]],
             [qsTr("Select with a rectangle"), [["~" + qsTr("drag on empty space")]]],
             [qsTr("Select everything"), [["Ctrl", "A"]]]
         ]},
         { title: qsTr("Files"), shortcuts: [
-            [qsTr("Copy, cut, paste"), [["Ctrl", "C"], ["Ctrl", "X"], ["Ctrl", "V"]]],
-            [qsTr("Copy the path as text"), [["Ctrl", "Shift", "C"]]],
-            [qsTr("Rename"), [["F2"]]],
+            [qsTr("Copy, cut, paste"), [["y", "y"], ["x"], ["p"], ["Ctrl", "C"], ["Ctrl", "X"], ["Ctrl", "V"]]],
+            [qsTr("Copy the path as text"), [["y", "p"], ["Ctrl", "Shift", "C"]]],
+            [qsTr("Rename"), [["r"], ["F2"]]],
             [qsTr("Duplicate"), [["Ctrl", "Shift", "D"]]],
-            [qsTr("New folder"), [["Ctrl", "Shift", "N"]]],
+            [qsTr("New folder"), [["a"], ["Ctrl", "Shift", "N"]]],
             [qsTr("Preview the selected file"), [["Space"]]],
-            [qsTr("Move to the trash"), [["Delete"]]],
-            [qsTr("Delete permanently (asks first)"), [["Shift", "Delete"]]],
-            [qsTr("Undo / redo"), [["Ctrl", "Z"], ["Ctrl", "Shift", "Z"]]],
-            [qsTr("Pin or unpin the folder"), [["Ctrl", "P"]]],
+            [qsTr("Move to the trash"), [["d", "d"], ["Delete"]]],
+            [qsTr("Delete permanently (asks first)"), [["D"], ["Shift", "Delete"]]],
+            [qsTr("Undo / redo"), [["u"], ["Ctrl", "R"], ["Ctrl", "Z"]]],
+            [qsTr("Pin or unpin the folder"), [["P"], ["Ctrl", "P"]]],
             [qsTr("Everything else"), [["~" + qsTr("right-click")], ["Alt", "⏎"]]],
             [qsTr("Stop the work under way"), [["Escape"]]]
         ]},
@@ -74,9 +92,9 @@ Rectangle {
             [qsTr("Columns, list or grid"), [["Ctrl", "1"], ["Ctrl", "2"], ["Ctrl", "3"]]],
             [qsTr("Bigger, smaller or normal tiles and rows"), [["Ctrl", "="], ["Ctrl", "-"], ["Ctrl", "0"]]],
             [qsTr("Next or previous sort order"), [["S"], ["Shift", "S"]]],
-            [qsTr("Show hidden files"), [["Ctrl", "H"]]],
+            [qsTr("Show hidden files"), [["."], ["Ctrl", "H"]]],
             [qsTr("Hide or show the sidebar"), [["Ctrl", "E"]]],
-            [qsTr("Reload"), [["F5"]]]
+            [qsTr("Reload"), [["R"], ["F5"]]]
         ]},
         { title: qsTr("Window"), shortcuts: [
             [qsTr("New window"), [["Ctrl", "N"]]],

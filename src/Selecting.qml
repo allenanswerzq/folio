@@ -19,6 +19,9 @@ QtObject {
     // Set while the cursor is moved on purpose, so moving it doesn't also
     // reset the selection.
     property bool quiet: false
+    // Vim visual mode (v): cursor moves extend the selection from the anchor
+    // until v, Escape, a click, or a file action ends it.
+    property bool visualMode: false
 
     function moveTo(index) {
         quiet = true
@@ -49,6 +52,14 @@ QtObject {
             cursorRow = view.currentIndex
             return
         }
+        if (visualMode && view.currentIndex >= 0) {
+            if (anchor < 0)
+                setAnchor(view.currentIndex)
+            backend.folder.selectRange(anchor, view.currentIndex, false)
+            view.positionViewAtIndex(view.currentIndex, ListView.Contain)
+            placed()
+            return
+        }
         backend.folder.selectOnly(view.currentIndex)
         setAnchor(view.currentIndex)
         view.positionViewAtIndex(view.currentIndex, ListView.Contain)
@@ -61,9 +72,11 @@ QtObject {
         if (modifiers & Qt.ShiftModifier) {
             backend.folder.selectRange(anchor < 0 ? index : anchor, index, (modifiers & Qt.AltModifier) !== 0)
         } else if (modifiers & Qt.AltModifier) {
+            visualMode = false
             backend.folder.toggleSelected(index)
             setAnchor(index)
         } else {
+            visualMode = false
             backend.folder.selectOnly(index)
             setAnchor(index)
         }
@@ -85,7 +98,7 @@ QtObject {
             return true
         const from = Math.max(0, view.currentIndex)
         const to = Math.max(0, Math.min(view.count - 1, from + (event.key === Qt.Key_PageUp ? -pageStep : pageStep)))
-        if (event.modifiers & Qt.ShiftModifier)
+        if ((event.modifiers & Qt.ShiftModifier) || visualMode)
             extendTo(to)
         else
             view.currentIndex = to
@@ -114,9 +127,73 @@ QtObject {
         view.positionViewAtIndex(index, ListView.Contain)
     }
 
+    // Moves by delta items (for Vim h/j/k/l), extending the range when
+    // Shift is held or visual mode is active.
+    function step(delta, extend) {
+        if (view.count === 0 || delta === 0)
+            return
+        if (view.currentIndex < 0) {
+            jumpTo(0)
+            return
+        }
+        const to = Math.max(0, Math.min(view.count - 1, view.currentIndex + delta))
+        if (extend || visualMode)
+            extendTo(to)
+        else
+            view.currentIndex = to
+    }
+
+    function jumpTo(index) {
+        if (view.count === 0)
+            return
+        const to = Math.max(0, Math.min(view.count - 1, index))
+        if (visualMode) {
+            extendTo(to)
+            return
+        }
+        if (view.currentIndex === to) {
+            backend.folder.selectOnly(to)
+            setAnchor(to)
+            view.positionViewAtIndex(to, ListView.Contain)
+        } else {
+            view.currentIndex = to
+        }
+    }
+    function jumpFirst() { jumpTo(0) }
+    function jumpLast() { jumpTo(view.count - 1) }
+    function halfPage(direction) {
+        if (view.count === 0)
+            return
+        const delta = Math.max(1, Math.floor(pageStep / 2)) * (direction < 0 ? -1 : 1)
+        jumpTo(Math.max(0, view.currentIndex) + delta)
+    }
+    function toggleVisual() {
+        if (view.count === 0)
+            return
+        if (visualMode) {
+            visualMode = false
+            return
+        }
+        if (view.currentIndex < 0)
+            moveTo(0)
+        setAnchor(view.currentIndex)
+        backend.folder.selectOnly(view.currentIndex)
+        visualMode = true
+    }
+    function exitVisual(narrow) {
+        if (!visualMode)
+            return
+        visualMode = false
+        if (narrow && view.currentIndex >= 0) {
+            backend.folder.selectOnly(view.currentIndex)
+            setAnchor(view.currentIndex)
+        }
+    }
+
     // No cursor, as a click on empty space leaves it. What's selected (by
     // Ctrl+A or the rubber band since) stays selected.
     function letGo() {
+        visualMode = false
         moveTo(-1)
         setAnchor(-1)
     }
@@ -127,6 +204,7 @@ QtObject {
         const index = row >= 0 ? row : (view.count > 0 ? 0 : -1)
         moveTo(index)
         if (!(keep && backend.folder.selectedCount > 0)) {
+            visualMode = false
             backend.folder.selectOnly(index)
             setAnchor(index)
         }

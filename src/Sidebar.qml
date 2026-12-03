@@ -120,7 +120,36 @@ Rectangle {
     }
     Keys.onShortcutOverride: (event) => event.accepted = menuKey(event) && (keyedDrive !== null || keyedPlace !== null)
     // Return has its own handler, which Keys calls before this one.
-    Keys.onPressed: (event) => event.accepted = openDriveMenu(event)
+    Keys.onPressed: (event) => {
+        if (openDriveMenu(event)) {
+            event.accepted = true
+            return
+        }
+        const plainOrShift = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+        if (!plainOrShift)
+            return
+        if (event.key === Qt.Key_J) {
+            cursor = Math.min(rows.length - 1, cursor + 1)
+            event.accepted = true
+        } else if (event.key === Qt.Key_K) {
+            cursor = Math.max(0, cursor - 1)
+            event.accepted = true
+        } else if (!shift && event.key === Qt.Key_L) {
+            if (!LayoutMirroring.enabled)
+                activate(cursor)
+            event.accepted = true
+        } else if (!shift && event.key === Qt.Key_H) {
+            if (LayoutMirroring.enabled)
+                activate(cursor)
+            else
+                finished()
+            event.accepted = true
+        } else if (event.key === Qt.Key_G) {
+            cursor = shift ? Math.max(0, rows.length - 1) : 0
+            event.accepted = true
+        }
+    }
     function showPlaceMenu(row, isPinned, near) {
         placeMenuLoader.active = true
         placeMenuLoader.item.show(row, isPinned, near)

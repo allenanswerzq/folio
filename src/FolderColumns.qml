@@ -19,6 +19,12 @@ Item {
     function select(row, keep) { selecting.select(row, keep) }
     signal cursorLetGo()
     function letGo() { selecting.letGo(); cursorLetGo() }
+    readonly property alias visualMode: selecting.visualMode
+    function toggleVisual() { selecting.toggleVisual() }
+    function exitVisual(narrow) { selecting.exitVisual(narrow) }
+    function jumpFirst() { selecting.jumpFirst() }
+    function jumpLast() { selecting.jumpLast() }
+    function halfPage(direction) { selecting.halfPage(direction) }
 
     Selecting { id: selecting; view: here; pageStep: Math.max(1, Math.floor(here.height / view.rowHeight) - 1) }
     function focusView() { here.forceActiveFocus() }
@@ -229,7 +235,32 @@ Item {
                 ColumnDrop { items: here; folder: backend.path }
 
                 onCurrentIndexChanged: selecting.cursorMoved()
-                Keys.onPressed: (event) => selecting.page(event) || selecting.extendBy(event, event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0)
+                Keys.onPressed: (event) => {
+                    if (selecting.page(event))
+                        return
+                    const plainOrShift = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                    const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+                    if (plainOrShift) {
+                        if (event.key === Qt.Key_J) {
+                            selecting.step(1, shift)
+                            event.accepted = true
+                            return
+                        } else if (event.key === Qt.Key_K) {
+                            selecting.step(-1, shift)
+                            event.accepted = true
+                            return
+                        } else if (!shift && event.key === Qt.Key_L) {
+                            view.LayoutMirroring.enabled ? backend.goUp() : view.enter()
+                            event.accepted = true
+                            return
+                        } else if (!shift && event.key === Qt.Key_H) {
+                            view.LayoutMirroring.enabled ? view.enter() : backend.goUp()
+                            event.accepted = true
+                            return
+                        }
+                    }
+                    selecting.extendBy(event, event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0)
+                }
                 // Into a folder is the way the columns grow: leftward, when
                 // mirrored.
                 Keys.onRightPressed: view.LayoutMirroring.enabled ? backend.goUp() : view.enter()

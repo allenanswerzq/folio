@@ -47,6 +47,29 @@ FocusScope {
     property string loadedPath: ""
     // The search the loaded listing answered.
     property string loadedQuery: ""
+    // First key of a two-key Vim chord (dd, yy, yp, gg, gh), cleared after
+    // a short pause or on any unrelated navigation/focus change.
+    property string pendingKey: ""
+    readonly property bool visualMode: !!(view.item && view.item.visualMode)
+    Timer {
+        id: chordTimer
+        interval: 1000
+        onTriggered: pane.pendingKey = ""
+    }
+    function startChord(key) {
+        pendingKey = key
+        chordTimer.restart()
+    }
+    function clearChord() {
+        chordTimer.stop()
+        pendingKey = ""
+    }
+    function exitVisual(narrow) {
+        if (view.item && view.item.exitVisual)
+            view.item.exitVisual(narrow)
+    }
+    onTypingChanged: if (typing) clearChord()
+    onActiveChanged: if (!active) clearChord()
     // Set when a click on empty space lets go of the cursor: a re-read or a
     // switch of view leaves it let go of, until it moves again or another
     // folder arrives.
@@ -119,6 +142,7 @@ FocusScope {
     Binding { target: backend.folder; property: "filter"; value: chooser ? chooser.patterns : [] }
     function deleteSelected() {
         const paths = pane.selectedPaths()
+        exitVisual(false)
         if (pane.inTrash)
             confirmDelete(paths)
         else
@@ -127,6 +151,7 @@ FocusScope {
     function confirmDelete(paths) {
         if (paths.length === 0)
             return
+        exitVisual(false)
         const name = paths[0].slice(paths[0].lastIndexOf("/") + 1)
         openConfirm(qsTr("Delete for good?"),
                     paths.length === 1 ? qsTr("%1 will be deleted permanently. This can't be undone.").arg(name)
@@ -172,13 +197,13 @@ FocusScope {
     }
 
     Shortcut { sequence: "Space"; enabled: pane.fileKeys; onActivated: backend.togglePreview(pane.current.path || "") }
-    Shortcut { sequences: [StandardKey.Copy]; enabled: pane.fileKeys; onActivated: fileOps.copy(pane.selectedPaths()) }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: pane.fileKeys; onActivated: { pane.clearChord(); fileOps.copy(pane.selectedPaths()); pane.exitVisual(false) } }
     // Ctrl+X alone: StandardKey.Cut is Shift+Delete too on Linux, which
     // deletes for good here.
-    Shortcut { sequence: "Ctrl+X"; enabled: pane.fileKeys; onActivated: fileOps.cut(pane.selectedPaths()) }
+    Shortcut { sequence: "Ctrl+X"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); fileOps.cut(pane.selectedPaths()); pane.exitVisual(false) } }
     Shortcut { sequences: [StandardKey.Paste]; enabled: pane.fileKeys; onActivated: fileOps.paste(backend.path) }
     // "Yank": the selected path (or the folder's) as text, for a terminal.
-    Shortcut { sequence: "Ctrl+Shift+C"; enabled: pane.fileKeys; onActivated: { const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]) } }
+    Shortcut { sequence: "Ctrl+Shift+C"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]); pane.exitVisual(false) } }
     Shortcut { sequence: "Delete"; enabled: pane.fileKeys; onActivated: pane.deleteSelected() }
     // Shift+Delete skips the trash, after asking.
     Shortcut { sequence: "Shift+Del"; enabled: pane.fileKeys; onActivated: pane.confirmDelete(pane.selectedPaths()) }
@@ -186,6 +211,29 @@ FocusScope {
     Shortcut { sequence: "Ctrl+Z"; enabled: pane.paneKeys; onActivated: fileOps.undo() }
     Shortcut { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; enabled: pane.paneKeys; onActivated: fileOps.redo() }
     Shortcut { sequences: [StandardKey.SelectAll]; enabled: pane.keys; onActivated: backend.folder.selectAll() }
+    // Vim-style file and motion shortcuts.
+    Shortcut { sequence: "D"; enabled: pane.fileKeys; onActivated: { if (pane.pendingKey === "d") { pane.clearChord(); pane.deleteSelected() } else { pane.startChord("d") } } }
+    Shortcut { sequence: "Shift+D"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); pane.confirmDelete(pane.selectedPaths()) } }
+    Shortcut { sequence: "R"; enabled: pane.fileKeys && !pane.inTrash; onActivated: { pane.clearChord(); if (pane.current.path) pane.openRename(pane.current) } }
+    Shortcut { sequence: "Shift+R"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.folder.reload(); places.refresh(); plugins.refresh() } }
+    Shortcut { sequence: "Y"; enabled: pane.fileKeys; onActivated: { if (pane.pendingKey === "y") { pane.clearChord(); fileOps.copy(pane.selectedPaths()); pane.exitVisual(false) } else { pane.startChord("y") } } }
+    Shortcut { sequence: "P"; enabled: pane.fileKeys; onActivated: { if (pane.pendingKey === "y") { pane.clearChord(); const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]); pane.exitVisual(false) } else { pane.clearChord(); fileOps.paste(backend.path) } } }
+    Shortcut { sequence: "Shift+P"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); pane.togglePin(pane.current.isDir ? pane.current.path : backend.path) } }
+    Shortcut { sequence: "X"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); fileOps.cut(pane.selectedPaths()); pane.exitVisual(false) } }
+    Shortcut { sequence: "A"; enabled: pane.fileKeys && !pane.inTrash; onActivated: { pane.clearChord(); fileOps.newFolder(backend.path) } }
+    Shortcut { sequence: "O"; enabled: pane.keys; onActivated: { pane.clearChord(); if (pane.current.path) backend.open(pane.current.path) } }
+    Shortcut { sequence: "U"; enabled: pane.keys; onActivated: { pane.clearChord(); fileOps.undo() } }
+    Shortcut { sequence: "Ctrl+R"; enabled: pane.keys; onActivated: { pane.clearChord(); fileOps.redo() } }
+    Shortcut { sequence: "G"; enabled: pane.keys; onActivated: { if (pane.pendingKey === "g") { pane.clearChord(); if (view.item && view.item.jumpFirst) view.item.jumpFirst() } else { pane.startChord("g") } } }
+    Shortcut { sequence: "Shift+G"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.jumpLast) view.item.jumpLast() } }
+    Shortcut { sequence: "H"; enabled: pane.keys && pane.pendingKey === "g"; onActivated: { pane.clearChord(); backend.navigate(places.home) } }
+    Shortcut { sequence: "Shift+H"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.back() } }
+    Shortcut { sequence: "Shift+L"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.forward() } }
+    Shortcut { sequence: "-"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.goUp() } }
+    Shortcut { sequence: "."; enabled: pane.keys; onActivated: { pane.clearChord(); backend.folder.showHidden = !backend.folder.showHidden } }
+    Shortcut { sequence: "V"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.toggleVisual) view.item.toggleVisual() } }
+    Shortcut { sequence: "Ctrl+D"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.halfPage) view.item.halfPage(1) } }
+    Shortcut { sequence: "Ctrl+U"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.halfPage) view.item.halfPage(-1) } }
     // Escape stops file work under way; otherwise it dismisses a problem
     // the banner says, narrows a selection of several back to the cursor,
     // then ends a search.
@@ -193,9 +241,13 @@ FocusScope {
     Shortcut {
         sequence: "Escape"
         enabled: pane.keys && fileOps.busy.length === 0
-                 && (backend.message.length > 0 || backend.folder.selectedCount > 1 || backend.folder.query.length > 0)
+                 && (pane.pendingKey.length > 0 || pane.visualMode || backend.message.length > 0 || backend.folder.selectedCount > 1 || backend.folder.query.length > 0)
         onActivated: {
-            if (backend.message.length > 0)
+            if (pane.pendingKey.length > 0)
+                pane.clearChord()
+            else if (pane.visualMode)
+                pane.exitVisual(true)
+            else if (backend.message.length > 0)
                 backend.dismissMessage()
             else if (backend.folder.selectedCount > 1)
                 backend.folder.selectOnly(view.item ? view.item.currentIndex : -1)
@@ -273,6 +325,7 @@ FocusScope {
         // on its row while a new file pushes its item down: loaded then puts
         // it back on the item.
         function onCurrentIndexChanged() {
+            pane.clearChord()
             const path = backend.folder.get(view.item.currentIndex).path
             if (path) {
                 pane.lastPath = path
@@ -349,6 +402,7 @@ FocusScope {
         function onLoaded() {
             if (!view.item)
                 return
+            pane.clearChord()
             const leftBehind = backend.leftBehind()
             const pending = backend.takeSelection()
             const same = backend.folder.path === pane.loadedPath
@@ -551,6 +605,8 @@ FocusScope {
         onEditDone: pane.focusView()
         viewMode: pane.viewMode
         closable: pane.closable
+        pendingKey: pane.pendingKey
+        visualMode: pane.visualMode
         onCycleView: pane.cycleView()
         onCloseRequested: pane.closeRequested()
         // On the rightmost pane's bar. A file chooser is a dialog, not the
