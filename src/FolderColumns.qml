@@ -213,6 +213,7 @@ Item {
                 height: row.height
                 focus: true
                 keyNavigationEnabled: true
+                keyNavigationWraps: !selecting.visualMode
                 // No cursor of its own to start with: the pane puts it back
                 // where the last view had it, and one on the first item would
                 // select that instead.

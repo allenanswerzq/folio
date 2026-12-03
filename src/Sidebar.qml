@@ -88,8 +88,8 @@ Rectangle {
             flick.contentY = y + item.height - flick.height + 20
     }
 
-    Keys.onUpPressed: cursor = Math.max(0, cursor - 1)
-    Keys.onDownPressed: cursor = Math.min(rows.length - 1, cursor + 1)
+    Keys.onUpPressed: if (rows.length > 0) cursor = (cursor - 1 + rows.length) % rows.length
+    Keys.onDownPressed: if (rows.length > 0) cursor = (cursor + 1) % rows.length
     Keys.onReturnPressed: (event) => { if (!openDriveMenu(event)) activate(cursor) }
     Keys.onEnterPressed: (event) => { if (!openDriveMenu(event)) activate(cursor) }
     // The way to the files: left, when mirrored.
@@ -143,10 +143,12 @@ Rectangle {
         if (!plainOrShift)
             return
         if (event.key === Qt.Key_J) {
-            cursor = Math.min(rows.length - 1, cursor + 1)
+            if (rows.length > 0)
+                cursor = (cursor + 1) % rows.length
             event.accepted = true
         } else if (event.key === Qt.Key_K) {
-            cursor = Math.max(0, cursor - 1)
+            if (rows.length > 0)
+                cursor = (cursor - 1 + rows.length) % rows.length
             event.accepted = true
         } else if (!shift && (event.key === Qt.Key_L || event.key === Qt.Key_O || event.key === Qt.Key_Space)) {
             if (!LayoutMirroring.enabled || event.key !== Qt.Key_L)

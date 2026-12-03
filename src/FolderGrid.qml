@@ -36,6 +36,11 @@ GridView {
             event.accepted = true
             return
         }
+        if (event.key === Qt.Key_Up && currentIndex < 0 && count > 0) {
+            currentIndex = count - 1
+            event.accepted = true
+            return
+        }
         // Mirrored, the next item is to the left, as the plain arrows know.
         const ahead = grid.effectiveLayoutDirection === Qt.RightToLeft ? -1 : 1
         const plainOrShift = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
@@ -83,6 +88,7 @@ GridView {
     clip: true
     focus: true
     keyNavigationEnabled: true
+    keyNavigationWraps: !selecting.visualMode
     // No cursor of its own to start with: the pane puts it back where the
     // last view had it, and one on the first item would select that instead.
     currentIndex: -1

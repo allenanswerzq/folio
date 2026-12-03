@@ -128,19 +128,22 @@ QtObject {
     }
 
     // Moves by delta items (for Vim h/j/k/l), extending the range when
-    // Shift is held or visual mode is active.
+    // Shift is held or visual mode is active. Normal movement cycles around
+    // the ends of the folder; range selection clamps at the ends.
     function step(delta, extend) {
         if (view.count === 0 || delta === 0)
             return
         if (view.currentIndex < 0) {
-            jumpTo(0)
+            jumpTo(delta < 0 ? view.count - 1 : 0)
             return
         }
-        const to = Math.max(0, Math.min(view.count - 1, view.currentIndex + delta))
-        if (extend || visualMode)
+        if (extend || visualMode) {
+            const to = Math.max(0, Math.min(view.count - 1, view.currentIndex + delta))
             extendTo(to)
-        else
+        } else {
+            const to = ((view.currentIndex + delta) % view.count + view.count) % view.count
             view.currentIndex = to
+        }
     }
 
     function jumpTo(index) {

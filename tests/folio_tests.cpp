@@ -8281,11 +8281,13 @@ private slots:
             return inView.toBool();
         };
         // Thirty presses take the cursor well past the fold in every view.
+        int furthest = -1;
         for (int i = 0; i < 30; ++i) {
             QTest::keyClick(window, Qt::Key_Down);
             QTRY_VERIFY(cursorInView());
+            furthest = qMax(furthest, root->property("cursor").toInt());
         }
-        QVERIFY(root->property("cursor").toInt() >= 29);
+        QVERIFY(furthest >= 29);
 
         // Page Down moves a screenful (more than one row, keeping the
         // cursor in sight), Page Up as far back, and both stop at the ends.
@@ -10864,14 +10866,19 @@ private slots:
         const int rowCount = sidebar->property("rows").toList().size();
         QVERIFY(rowCount >= 2);
         QTest::keyClick(window, Qt::Key_Down);
-        QTRY_COMPARE(sidebar->property("cursor").toInt(), qMin(rowCount - 1, startCursor + 1));
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), (startCursor + 1) % rowCount);
         QTest::keyClick(window, Qt::Key_Up);
         QTRY_COMPARE(sidebar->property("cursor").toInt(), startCursor);
         QTest::keyClick(window, Qt::Key_J);
-        QTRY_COMPARE(sidebar->property("cursor").toInt(), qMin(rowCount - 1, startCursor + 1));
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), (startCursor + 1) % rowCount);
         QTest::keyClick(window, Qt::Key_K);
         QTRY_COMPARE(sidebar->property("cursor").toInt(), startCursor);
         QTest::keyClick(window, Qt::Key_G, Qt::ShiftModifier);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), rowCount - 1);
+        // Stepping past the bottom wraps to the first row, and up wraps back to the last.
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_K);
         QTRY_COMPARE(sidebar->property("cursor").toInt(), rowCount - 1);
         QTest::keyClick(window, Qt::Key_G);
         QTRY_COMPARE(sidebar->property("cursor").toInt(), 0);
@@ -10929,6 +10936,16 @@ private slots:
         QTest::keyClick(window, Qt::Key_K);
         QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
 
+        // Moving past the first or last item cycles around (for both arrows and Vim j/k).
+        QTest::keyClick(window, Qt::Key_K);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+
         // l enters the selected folder; h returns to the parent.
         QTest::keyClick(window, Qt::Key_L);
         QTRY_COMPARE(backend->path(), dir.filePath("alpha"));
@@ -10945,9 +10962,16 @@ private slots:
         QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
         QCOMPARE(pane->property("pendingKey").toString(), QString());
 
-        // v enters visual mode; j extends selection; Escape exits and narrows.
+        // v enters visual mode; boundary moves clamp instead of wrapping;
+        // j extends selection; Escape exits and narrows.
         QTest::keyClick(window, Qt::Key_V);
         QCOMPARE(pane->property("visualMode").toBool(), true);
+        QTest::keyClick(window, Qt::Key_K);
+        QCOMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(backend->folder()->selectedCount(), 1);
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(backend->folder()->selectedCount(), 1);
         QTest::keyClick(window, Qt::Key_J);
         QTRY_COMPARE(backend->folder()->selectedCount(), 2);
         QTest::keyClick(window, Qt::Key_Escape);
@@ -11033,6 +11057,11 @@ private slots:
         QCOMPARE(window->property("currentTab").toInt(), 1);
         auto *tab2 = window->property("activePane").value<QQuickItem *>();
         QVERIFY(tab2);
+        // Tab bar always sits along the top edge even when the path bar is at the bottom.
+        auto *tabBar = window->findChild<QQuickItem *>("tabBar");
+        QVERIFY(tabBar);
+        QCOMPARE(window->property("barAtBottom").toBool(), true);
+        QCOMPARE(tabBar->y(), 0.0);
         auto *tab2Backend = tab2->property("paneBackend").value<Backend *>();
         QVERIFY(tab2Backend);
         QTRY_COMPARE(tab2Backend->folder()->count(), 2);

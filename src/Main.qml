@@ -69,9 +69,9 @@ ApplicationWindow {
     // Hidden by default for the folders' room; Ctrl+E shows or hides it and
     // remembers the choice between launches.
     property bool sidebarShown: false
-    // Path bar (and tab strip) sit at the bottom by default for a minimal
-    // tmux/Vim feel; set barAtBottom=false in folio.conf or press Ctrl+Shift+B
-    // to move them back to the top.
+    // Path bar sits at the bottom by default for a minimal tmux/Vim feel
+    // (while the tab strip stays on top); set barAtBottom=false in folio.conf
+    // or press Ctrl+Shift+B to move the path bar back to the top.
     property bool barAtBottom: true
     onSidebarShownChanged: if (!sidebarShown && sidebar.activeFocus && activePane) activePane.focusView()
     function toggleSidebar() {
@@ -267,11 +267,11 @@ ApplicationWindow {
         readonly property int chooserHeight: chooserBar.item ? chooserBar.item.barHeight : 0
         FolioTabBar {
             id: tabBar
+            objectName: "tabBar"
             z: 1
             visible: !chooser && win.tabCount > 1
-            atBottom: win.barAtBottom
             height: implicitHeight
-            y: win.barAtBottom ? parent.height - parent.chooserHeight - height : 0
+            y: 0
             width: parent.width
             tabs: win.tabs
             currentIndex: win.currentTab
@@ -280,7 +280,7 @@ ApplicationWindow {
             onNewTabRequested: win.openTab(win.activePane.paneBackend.path)
         }
         Rectangle {
-            y: win.barAtBottom ? parent.height - parent.chooserHeight - parent.tabBarHeight - height : parent.tabBarHeight
+            y: win.barAtBottom ? parent.height - parent.chooserHeight - height : parent.tabBarHeight
             width: parent.width
             height: parent.barHeight
             color: theme.background
@@ -294,8 +294,8 @@ ApplicationWindow {
 
         RowLayout {
             anchors.fill: parent
-            anchors.topMargin: win.barAtBottom ? 0 : parent.tabBarHeight
-            anchors.bottomMargin: win.barAtBottom ? parent.chooserHeight + parent.tabBarHeight : parent.chooserHeight
+            anchors.topMargin: parent.tabBarHeight
+            anchors.bottomMargin: parent.chooserHeight
             spacing: 0
 
             Sidebar {

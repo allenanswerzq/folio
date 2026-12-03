@@ -10,7 +10,6 @@ Rectangle {
 
     property var tabs: []
     property int currentIndex: 0
-    property bool atBottom: false
     signal tabSelected(int index)
     signal tabCloseRequested(int index)
     signal newTabRequested()
@@ -108,7 +107,7 @@ Rectangle {
                         Rectangle {
                             visible: tab.active
                             x: 6
-                            y: tabBar.atBottom ? 0 : parent.height - height
+                            y: parent.height - height
                             width: parent.width - 12
                             height: 2
                             radius: 1
@@ -192,7 +191,7 @@ Rectangle {
     }
 
     Rectangle {
-        y: tabBar.atBottom ? 0 : parent.height - 1
+        y: parent.height - 1
         width: parent.width
         height: 1
         color: Qt.alpha(theme.foreground, 0.12)
