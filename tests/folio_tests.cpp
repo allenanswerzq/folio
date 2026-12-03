@@ -10329,9 +10329,8 @@ private slots:
         QTRY_VERIFY(window->activeFocusItem()->property("text").toString() != "Open");
 
         // A pane's own dialog keeps the answer waiting: Ctrl+Return in a
-        // rename doesn't answer the app from under it. (Tab goes on from
-        // the sidebar to the files.)
-        QTest::keyClick(window, Qt::Key_Tab);
+        // rename doesn't answer the app from under it. (With the sidebar
+        // hidden by default, Tab above already returned focus to the files.)
         QTest::keyClick(window, Qt::Key_F2);
         QTRY_COMPARE(window->activeFocusItem()->property("text").toString(), QString("x.txt"));
         QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
@@ -10814,6 +10813,50 @@ private slots:
         const QPointF bottomRight = openBtn->mapToItem(pane, QPointF(openBtn->width(), openBtn->height()));
         QVERIFY2(bottomRight.y() <= pane->height(),
                  qPrintable(QString("openButton bottom %1 exceeds pane height %2").arg(bottomRight.y()).arg(pane->height())));
+    }
+
+    void sidebarHiddenByDefaultAndToggledWithCtrlE()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("a.txt"), "a");
+
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.filePath("theme"));
+        Places places(dir.path());
+        Thumbnails thumbnails(dir.filePath("cache"));
+        Plugins plugins(QStringLiteral("en"), {});
+        QQmlEngine engine;
+        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("plugin-icon", new PluginIconProvider);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("places", &places);
+        engine.rootContext()->setContextProperty("plugins", &plugins);
+        Windows windows(&engine, &plugins);
+        Backend *backend = windows.open(dir.path());
+        QVERIFY(backend);
+        QTRY_COMPARE(backend->folder()->count(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
+        QVERIFY(window);
+        window->setProperty("settled", true);
+        window->resize(900, 500);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowFocused(window));
+
+        // Hidden by default so folders get the full window width.
+        QCOMPARE(window->property("sidebarShown").toBool(), false);
+
+        // Ctrl+E shows the sidebar and lets Tab focus it.
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("sidebarShown").toBool(), true);
+
+        // Ctrl+E hides it again and keeps keyboard focus with the pane.
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("sidebarShown").toBool(), false);
+        QPointer<QQuickWindow> closing = window;
+        window->close();
+        QTRY_VERIFY(!closing);
     }
 
 private:

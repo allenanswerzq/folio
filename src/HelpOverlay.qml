@@ -75,7 +75,7 @@ Rectangle {
             [qsTr("Bigger, smaller or normal tiles and rows"), [["Ctrl", "="], ["Ctrl", "-"], ["Ctrl", "0"]]],
             [qsTr("Next or previous sort order"), [["S"], ["Shift", "S"]]],
             [qsTr("Show hidden files"), [["Ctrl", "H"]]],
-            [qsTr("Hide or show the sidebar"), [["Ctrl", "B"], ["F9"]]],
+            [qsTr("Hide or show the sidebar"), [["Ctrl", "E"]]],
             [qsTr("Reload"), [["F5"]]]
         ]},
         { title: qsTr("Window"), shortcuts: [

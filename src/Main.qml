@@ -66,9 +66,9 @@ ApplicationWindow {
     // Columns on a first launch; after that, whichever view was used last.
     property string viewMode: "columns"
     property real zoom: 1
-    // Ctrl+B or F9 hides the sidebar, for the folders' room; it stays hidden
-    // between launches until shown again.
-    property bool sidebarShown: true
+    // Hidden by default for the folders' room; Ctrl+E shows or hides it and
+    // remembers the choice between launches.
+    property bool sidebarShown: false
     onSidebarShownChanged: if (!sidebarShown && sidebar.activeFocus && activePane) activePane.focusView()
 
     // The pane keys, the sidebar and the details go to.
@@ -122,7 +122,7 @@ ApplicationWindow {
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: win.close() }
     Shortcut { sequence: "Ctrl+Alt+N"; enabled: !win.typing; onActivated: win.openSplit() }
     Shortcut { sequence: "Ctrl+W"; enabled: win.split; onActivated: win.closeSplit() }
-    Shortcut { sequences: ["Ctrl+B", "F9"]; enabled: !win.typing; onActivated: win.sidebarShown = !win.sidebarShown }
+    Shortcut { sequence: "Ctrl+E"; enabled: !win.typing; onActivated: win.sidebarShown = !win.sidebarShown }
     // Tab moves the keyboard: sidebar, left pane and its details column
     // (while there's an app to pick there), right pane and its details, and
     // around. Shift+Tab goes back.
