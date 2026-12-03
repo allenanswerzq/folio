@@ -20,6 +20,7 @@ FocusScope {
     // How far this pane's path bar reaches left, over the sidebar, so the
     // first pane's path starts at the window's edge.
     property int barLeft: 0
+    readonly property bool barAtBottom: !!(host && host.barAtBottom)
     // The columns' details column, while it shows a file, for Tab to reach.
     readonly property var details: view.item && view.item.details ? view.item.details : null
 
@@ -47,6 +48,29 @@ FocusScope {
     property string loadedPath: ""
     // The search the loaded listing answered.
     property string loadedQuery: ""
+    // First key of a two-key Vim chord (dd, yy, yp, gg, gh), cleared after
+    // a short pause or on any unrelated navigation/focus change.
+    property string pendingKey: ""
+    readonly property bool visualMode: !!(view.item && view.item.visualMode)
+    Timer {
+        id: chordTimer
+        interval: 1000
+        onTriggered: pane.pendingKey = ""
+    }
+    function startChord(key) {
+        pendingKey = key
+        chordTimer.restart()
+    }
+    function clearChord() {
+        chordTimer.stop()
+        pendingKey = ""
+    }
+    function exitVisual(narrow) {
+        if (view.item && view.item.exitVisual)
+            view.item.exitVisual(narrow)
+    }
+    onTypingChanged: if (typing) clearChord()
+    onActiveChanged: if (!active) clearChord()
     // Set when a click on empty space lets go of the cursor: a re-read or a
     // switch of view leaves it let go of, until it moves again or another
     // folder arrives.
@@ -119,6 +143,7 @@ FocusScope {
     Binding { target: backend.folder; property: "filter"; value: chooser ? chooser.patterns : [] }
     function deleteSelected() {
         const paths = pane.selectedPaths()
+        exitVisual(false)
         if (pane.inTrash)
             confirmDelete(paths)
         else
@@ -127,6 +152,7 @@ FocusScope {
     function confirmDelete(paths) {
         if (paths.length === 0)
             return
+        exitVisual(false)
         const name = paths[0].slice(paths[0].lastIndexOf("/") + 1)
         openConfirm(qsTr("Delete for good?"),
                     paths.length === 1 ? qsTr("%1 will be deleted permanently. This can't be undone.").arg(name)
@@ -172,13 +198,13 @@ FocusScope {
     }
 
     Shortcut { sequence: "Space"; enabled: pane.fileKeys; onActivated: backend.togglePreview(pane.current.path || "") }
-    Shortcut { sequences: [StandardKey.Copy]; enabled: pane.fileKeys; onActivated: fileOps.copy(pane.selectedPaths()) }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: pane.fileKeys; onActivated: { pane.clearChord(); fileOps.copy(pane.selectedPaths()); pane.exitVisual(false) } }
     // Ctrl+X alone: StandardKey.Cut is Shift+Delete too on Linux, which
     // deletes for good here.
-    Shortcut { sequence: "Ctrl+X"; enabled: pane.fileKeys; onActivated: fileOps.cut(pane.selectedPaths()) }
+    Shortcut { sequence: "Ctrl+X"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); fileOps.cut(pane.selectedPaths()); pane.exitVisual(false) } }
     Shortcut { sequences: [StandardKey.Paste]; enabled: pane.fileKeys; onActivated: fileOps.paste(backend.path) }
     // "Yank": the selected path (or the folder's) as text, for a terminal.
-    Shortcut { sequence: "Ctrl+Shift+C"; enabled: pane.fileKeys; onActivated: { const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]) } }
+    Shortcut { sequence: "Ctrl+Shift+C"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]); pane.exitVisual(false) } }
     Shortcut { sequence: "Delete"; enabled: pane.fileKeys; onActivated: pane.deleteSelected() }
     // Shift+Delete skips the trash, after asking.
     Shortcut { sequence: "Shift+Del"; enabled: pane.fileKeys; onActivated: pane.confirmDelete(pane.selectedPaths()) }
@@ -186,6 +212,31 @@ FocusScope {
     Shortcut { sequence: "Ctrl+Z"; enabled: pane.paneKeys; onActivated: fileOps.undo() }
     Shortcut { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; enabled: pane.paneKeys; onActivated: fileOps.redo() }
     Shortcut { sequences: [StandardKey.SelectAll]; enabled: pane.keys; onActivated: backend.folder.selectAll() }
+    // Vim-style file and motion shortcuts.
+    Shortcut { sequence: "D"; enabled: pane.fileKeys; onActivated: { if (pane.pendingKey === "d") { pane.clearChord(); pane.deleteSelected() } else { pane.startChord("d") } } }
+    Shortcut { sequence: "Shift+D"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); pane.confirmDelete(pane.selectedPaths()) } }
+    Shortcut { sequence: "R"; enabled: pane.fileKeys && !pane.inTrash; onActivated: { pane.clearChord(); if (pane.current.path) pane.openRename(pane.current) } }
+    Shortcut { sequence: "Shift+R"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.folder.reload(); places.refresh(); plugins.refresh() } }
+    Shortcut { sequence: "Y"; enabled: pane.fileKeys; onActivated: { if (pane.pendingKey === "y") { pane.clearChord(); fileOps.copy(pane.selectedPaths()); pane.exitVisual(false) } else { pane.startChord("y") } } }
+    Shortcut { sequence: "P"; enabled: pane.fileKeys; onActivated: { if (pane.pendingKey === "y") { pane.clearChord(); const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]); pane.exitVisual(false) } else { pane.clearChord(); fileOps.paste(backend.path) } } }
+    Shortcut { sequence: "Shift+P"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); pane.togglePin(pane.current.isDir ? pane.current.path : backend.path) } }
+    Shortcut { sequence: "X"; enabled: pane.fileKeys; onActivated: { pane.clearChord(); fileOps.cut(pane.selectedPaths()); pane.exitVisual(false) } }
+    Shortcut { sequence: "A"; enabled: pane.fileKeys && !pane.inTrash; onActivated: { pane.clearChord(); fileOps.newFolder(backend.path) } }
+    Shortcut { sequence: "O"; enabled: pane.keys; onActivated: { pane.clearChord(); if (pane.current.path) backend.open(pane.current.path) } }
+    Shortcut { sequence: "U"; enabled: pane.keys; onActivated: { pane.clearChord(); fileOps.undo() } }
+    Shortcut { sequence: "Ctrl+R"; enabled: pane.keys; onActivated: { pane.clearChord(); fileOps.redo() } }
+    Shortcut { sequence: "G"; enabled: pane.keys; onActivated: { if (pane.pendingKey === "g") { pane.clearChord(); if (view.item && view.item.jumpFirst) view.item.jumpFirst() } else { pane.startChord("g") } } }
+    Shortcut { sequence: "Shift+G"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.jumpLast) view.item.jumpLast() } }
+    Shortcut { sequence: "H"; enabled: pane.keys && pane.pendingKey === "g"; onActivated: { pane.clearChord(); backend.navigate(places.home) } }
+    Shortcut { sequence: "T"; enabled: pane.keys && pane.pendingKey === "g" && !chooser; onActivated: { pane.clearChord(); if (pane.host && pane.host.nextTab) pane.host.nextTab() } }
+    Shortcut { sequence: "Shift+T"; enabled: pane.keys && pane.pendingKey === "g" && !chooser; onActivated: { pane.clearChord(); if (pane.host && pane.host.prevTab) pane.host.prevTab() } }
+    Shortcut { sequence: "Shift+H"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.back() } }
+    Shortcut { sequence: "Shift+L"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.forward() } }
+    Shortcut { sequence: "-"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.goUp() } }
+    Shortcut { sequence: "."; enabled: pane.keys; onActivated: { pane.clearChord(); backend.folder.showHidden = !backend.folder.showHidden } }
+    Shortcut { sequence: "V"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.toggleVisual) view.item.toggleVisual() } }
+    Shortcut { sequence: "Ctrl+D"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.halfPage) view.item.halfPage(1) } }
+    Shortcut { sequence: "Ctrl+U"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.halfPage) view.item.halfPage(-1) } }
     // Escape stops file work under way; otherwise it dismisses a problem
     // the banner says, narrows a selection of several back to the cursor,
     // then ends a search.
@@ -193,9 +244,13 @@ FocusScope {
     Shortcut {
         sequence: "Escape"
         enabled: pane.keys && fileOps.busy.length === 0
-                 && (backend.message.length > 0 || backend.folder.selectedCount > 1 || backend.folder.query.length > 0)
+                 && (pane.pendingKey.length > 0 || pane.visualMode || backend.message.length > 0 || backend.folder.selectedCount > 1 || backend.folder.query.length > 0)
         onActivated: {
-            if (backend.message.length > 0)
+            if (pane.pendingKey.length > 0)
+                pane.clearChord()
+            else if (pane.visualMode)
+                pane.exitVisual(true)
+            else if (backend.message.length > 0)
                 backend.dismissMessage()
             else if (backend.folder.selectedCount > 1)
                 backend.folder.selectOnly(view.item ? view.item.currentIndex : -1)
@@ -273,6 +328,7 @@ FocusScope {
         // on its row while a new file pushes its item down: loaded then puts
         // it back on the item.
         function onCurrentIndexChanged() {
+            pane.clearChord()
             const path = backend.folder.get(view.item.currentIndex).path
             if (path) {
                 pane.lastPath = path
@@ -349,6 +405,7 @@ FocusScope {
         function onLoaded() {
             if (!view.item)
                 return
+            pane.clearChord()
             const leftBehind = backend.leftBehind()
             const pending = backend.takeSelection()
             const same = backend.folder.path === pane.loadedPath
@@ -407,9 +464,9 @@ FocusScope {
         anchors.fill: parent
         spacing: 0
 
-        // Room for the path bar, which is drawn on top so it can reach over
-        // the sidebar.
-        Item { Layout.fillWidth: true; implicitHeight: pathBar.implicitHeight }
+        // Room for the path bar when positioned at the top, drawn over so it
+        // can reach across the sidebar.
+        Item { visible: !pane.barAtBottom; Layout.fillWidth: true; implicitHeight: pathBar.implicitHeight }
         // Work that ends within a second, as most deletes and copies do,
         // never flashes the banner: what's under way shows once it has
         // taken a second. The timer starts when the work does, so progress
@@ -432,7 +489,7 @@ FocusScope {
         // Problems and slow work are said in the window, not swallowed.
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 40
+            implicitHeight: Math.round(32 * theme.textScale)
             visible: bannerText.text.length > 0
             color: backend.message.length > 0 || backend.folder.error.length > 0 ? Qt.alpha(theme.red, 0.14) : Qt.alpha(theme.accent, 0.10)
             RowLayout {
@@ -479,7 +536,7 @@ FocusScope {
             }
         }
 
-        Item { implicitHeight: 16 }
+        Item { implicitHeight: 4 }
 
         // Columns, list or grid: each takes the folder's model and keeps the
         // pane's one selection. Loaded by URL so unused views aren't compiled
@@ -489,8 +546,8 @@ FocusScope {
             enabled: !pane.asking
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: pane.viewMode === "grid" ? 24 : pane.viewMode === "list" ? 20 : 0
-            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 24
+            Layout.leftMargin: pane.viewMode === "grid" ? (pane.width < 420 ? 8 : 16) : pane.viewMode === "list" ? (pane.width < 420 ? 4 : 10) : 0
+            Layout.rightMargin: pane.viewMode === "columns" ? 0 : (pane.width < 420 ? 4 : 12)
             source: pane.viewMode === "list" ? "FolderList.qml"
                   : pane.viewMode === "columns" ? "FolderColumns.qml"
                   : "FolderGrid.qml"
@@ -539,6 +596,9 @@ FocusScope {
                 }
             }
         }
+
+        // Room for the path bar when positioned at the bottom.
+        Item { visible: pane.barAtBottom; Layout.fillWidth: true; implicitHeight: pathBar.implicitHeight }
     }
 
     // Drawn over the window's top bar. It reaches back over the sidebar for
@@ -546,23 +606,32 @@ FocusScope {
     // the sidebar is on the right.
     PathBar {
         id: pathBar
+        z: 1
         x: LayoutMirroring.enabled ? 0 : -pane.barLeft
+        height: implicitHeight
+        y: pane.barAtBottom ? pane.height - height : 0
         width: pane.barLeft + pane.width
+        atBottom: pane.barAtBottom
         onEditDone: pane.focusView()
         viewMode: pane.viewMode
         closable: pane.closable
+        pendingKey: pane.pendingKey
+        visualMode: pane.visualMode
         onCycleView: pane.cycleView()
         onCloseRequested: pane.closeRequested()
         // On the rightmost pane's bar. A file chooser is a dialog, not the
         // place to learn Files' keys.
         showsHelp: !chooser && !!pane.host && (pane.closable || !pane.host.split)
+        showsNewTab: !chooser && !pane.closable && !!pane.host && pane.host.tabCount === 1
         onHelpRequested: if (pane.host) pane.host.helpVisible = !pane.host.helpVisible
+        onNewTabRequested: if (pane.host && pane.host.openTab) pane.host.openTab(backend.path)
     }
 
     // With two panes, a line along the top marks the one keys go to.
     Rectangle {
         visible: !!pane.host && pane.host.split
-        y: pathBar.height - 1
+        z: 2
+        y: pane.barAtBottom ? pathBar.y : pathBar.height - 1
         width: parent.width
         height: 2
         color: pane.active ? theme.accent : "transparent"

@@ -14,8 +14,8 @@ ApplicationWindow {
     // all around, the bar included.
     width: Math.min(1100, Math.round(Screen.width * 0.85))
     height: Math.min(760, Math.round(Screen.height * 0.85))
-    minimumWidth: 480
-    minimumHeight: 360
+    minimumWidth: 300
+    minimumHeight: 240
     visible: true
     title: previewer.item.name || qsTr("Files")
     color: theme.darkBackground

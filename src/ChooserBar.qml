@@ -115,15 +115,15 @@ Item {
         // As tall as the bar across the top, with the buttons as far from
         // the window's edges below and beside them as the path bar's are
         // from the edges above and beside its own.
-        height: 60
+        height: Math.round(48 * theme.textScale)
         color: theme.background
         enabled: !root.waiting
         Rectangle { width: parent.width; height: 1; color: Qt.alpha(theme.foreground, 0.12) }
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 10
+            anchors.margins: 8
+            spacing: 8
 
             PlainField {
                 id: nameField

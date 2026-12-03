@@ -10,7 +10,7 @@ Item {
     id: view
 
     property alias currentIndex: here.currentIndex
-    readonly property int columnWidth: Math.round(260 * theme.textScale)
+    readonly property int columnWidth: Math.min(Math.round(260 * theme.textScale), Math.max(160, Math.floor(width)))
     readonly property int rowHeight: Math.round(32 * theme.textScale)
     // The pane whose selected file the details column describes.
     property var detailsPane: null
@@ -19,6 +19,12 @@ Item {
     function select(row, keep) { selecting.select(row, keep) }
     signal cursorLetGo()
     function letGo() { selecting.letGo(); cursorLetGo() }
+    readonly property alias visualMode: selecting.visualMode
+    function toggleVisual() { selecting.toggleVisual() }
+    function exitVisual(narrow) { selecting.exitVisual(narrow) }
+    function jumpFirst() { selecting.jumpFirst() }
+    function jumpLast() { selecting.jumpLast() }
+    function halfPage(direction) { selecting.halfPage(direction) }
 
     Selecting { id: selecting; view: here; pageStep: Math.max(1, Math.floor(here.height / view.rowHeight) - 1) }
     function focusView() { here.forceActiveFocus() }
@@ -207,6 +213,7 @@ Item {
                 height: row.height
                 focus: true
                 keyNavigationEnabled: true
+                keyNavigationWraps: !selecting.visualMode
                 // No cursor of its own to start with: the pane puts it back
                 // where the last view had it, and one on the first item would
                 // select that instead.
@@ -229,7 +236,32 @@ Item {
                 ColumnDrop { items: here; folder: backend.path }
 
                 onCurrentIndexChanged: selecting.cursorMoved()
-                Keys.onPressed: (event) => selecting.page(event) || selecting.extendBy(event, event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0)
+                Keys.onPressed: (event) => {
+                    if (selecting.page(event))
+                        return
+                    const plainOrShift = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                    const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+                    if (plainOrShift) {
+                        if (event.key === Qt.Key_J) {
+                            selecting.step(1, shift)
+                            event.accepted = true
+                            return
+                        } else if (event.key === Qt.Key_K) {
+                            selecting.step(-1, shift)
+                            event.accepted = true
+                            return
+                        } else if (!shift && event.key === Qt.Key_L) {
+                            view.LayoutMirroring.enabled ? backend.goUp() : view.enter()
+                            event.accepted = true
+                            return
+                        } else if (!shift && event.key === Qt.Key_H) {
+                            view.LayoutMirroring.enabled ? view.enter() : backend.goUp()
+                            event.accepted = true
+                            return
+                        }
+                    }
+                    selecting.extendBy(event, event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0)
+                }
                 // Into a folder is the way the columns grow: leftward, when
                 // mirrored.
                 Keys.onRightPressed: view.LayoutMirroring.enabled ? backend.goUp() : view.enter()
@@ -309,7 +341,7 @@ Item {
                 onLoaded: {
                     // All the room right of the columns in sight, and no
                     // narrower than it reads well.
-                    item.width = Qt.binding(() => Math.max(300, flick.width - (trail.count - view.hidden + 1) * (view.columnWidth + 1)))
+                    item.width = Qt.binding(() => Math.max(Math.min(300, flick.width), flick.width - (trail.count - view.hidden + 1) * (view.columnWidth + 1)))
                     item.height = Qt.binding(() => row.height)
                     item.folderPane = Qt.binding(() => view.detailsPane)
                 }

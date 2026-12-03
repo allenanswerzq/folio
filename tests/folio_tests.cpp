@@ -8281,11 +8281,13 @@ private slots:
             return inView.toBool();
         };
         // Thirty presses take the cursor well past the fold in every view.
+        int furthest = -1;
         for (int i = 0; i < 30; ++i) {
             QTest::keyClick(window, Qt::Key_Down);
             QTRY_VERIFY(cursorInView());
+            furthest = qMax(furthest, root->property("cursor").toInt());
         }
-        QVERIFY(root->property("cursor").toInt() >= 29);
+        QVERIFY(furthest >= 29);
 
         // Page Down moves a screenful (more than one row, keeping the
         // cursor in sight), Page Up as far back, and both stop at the ends.
@@ -10329,9 +10331,8 @@ private slots:
         QTRY_VERIFY(window->activeFocusItem()->property("text").toString() != "Open");
 
         // A pane's own dialog keeps the answer waiting: Ctrl+Return in a
-        // rename doesn't answer the app from under it. (Tab goes on from
-        // the sidebar to the files.)
-        QTest::keyClick(window, Qt::Key_Tab);
+        // rename doesn't answer the app from under it. (With the sidebar
+        // hidden by default, Tab above already returned focus to the files.)
         QTest::keyClick(window, Qt::Key_F2);
         QTRY_COMPARE(window->activeFocusItem()->property("text").toString(), QString("x.txt"));
         QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
@@ -10814,6 +10815,314 @@ private slots:
         const QPointF bottomRight = openBtn->mapToItem(pane, QPointF(openBtn->width(), openBtn->height()));
         QVERIFY2(bottomRight.y() <= pane->height(),
                  qPrintable(QString("openButton bottom %1 exceeds pane height %2").arg(bottomRight.y()).arg(pane->height())));
+    }
+
+    void sidebarHiddenByDefaultAndToggledWithCtrlE()
+    {
+        QTemporaryDir dir;
+        const QByteArray oldConfig = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(dir.filePath("config")));
+        const auto restoreConfig = qScopeGuard([&] {
+            if (oldConfig.isNull())
+                qunsetenv("XDG_CONFIG_HOME");
+            else
+                qputenv("XDG_CONFIG_HOME", oldConfig);
+        });
+        write(dir.filePath("a.txt"), "a");
+
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.filePath("theme"));
+        Places places(dir.path());
+        Thumbnails thumbnails(dir.filePath("cache"));
+        Plugins plugins(QStringLiteral("en"), {});
+        QQmlEngine engine;
+        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("plugin-icon", new PluginIconProvider);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("places", &places);
+        engine.rootContext()->setContextProperty("plugins", &plugins);
+        Windows windows(&engine, &plugins);
+        Backend *backend = windows.open(dir.path());
+        QVERIFY(backend);
+        QTRY_COMPARE(backend->folder()->count(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
+        QVERIFY(window);
+        window->setProperty("settled", true);
+        window->resize(900, 500);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowFocused(window));
+
+        // Hidden by default so folders get the full window width.
+        QCOMPARE(window->property("sidebarShown").toBool(), false);
+        // Bar sits at the bottom by default and toggles to the top with Ctrl+Shift+B.
+        QCOMPARE(window->property("barAtBottom").toBool(), true);
+        // Window can shrink down to a 1/3-screen narrow list (<= 320px wide).
+        QVERIFY(window->minimumWidth() <= 300);
+        QVERIFY(window->minimumHeight() <= 260);
+        window->setProperty("viewMode", QStringLiteral("list"));
+        window->resize(320, 480);
+        QTRY_COMPARE(window->width(), 320);
+        QTRY_COMPARE(window->property("viewMode").toString(), QStringLiteral("list"));
+        window->setProperty("viewMode", QStringLiteral("columns"));
+        window->resize(900, 500);
+        QTRY_COMPARE(window->width(), 900);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("barAtBottom").toBool(), false);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("barAtBottom").toBool(), true);
+
+        // Ctrl+E shows the sidebar and moves keyboard focus there so
+        // Up/Down and j/k navigate places immediately.
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("sidebarShown").toBool(), true);
+        auto *sidebar = window->findChild<QQuickItem *>("sidebar");
+        QVERIFY(sidebar);
+        QTRY_VERIFY(sidebar->hasActiveFocus());
+        const int startCursor = sidebar->property("cursor").toInt();
+        const int rowCount = sidebar->property("rows").toList().size();
+        QVERIFY(rowCount >= 2);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), (startCursor + 1) % rowCount);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), startCursor);
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), (startCursor + 1) % rowCount);
+        QTest::keyClick(window, Qt::Key_K);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), startCursor);
+        QTest::keyClick(window, Qt::Key_G, Qt::ShiftModifier);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), rowCount - 1);
+        // Stepping past the bottom wraps to the first row, and up wraps back to the last.
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_K);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), rowCount - 1);
+        QTest::keyClick(window, Qt::Key_G);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), 0);
+
+        // Ctrl+E hides it again and keeps keyboard focus with the pane.
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("sidebarShown").toBool(), false);
+        QTRY_VERIFY(!sidebar->hasActiveFocus());
+        QPointer<QQuickWindow> closing = window;
+        window->close();
+        QTRY_VERIFY(!closing);
+    }
+
+    void vimShortcutsWorkAcrossFolderPane()
+    {
+        QTemporaryDir dir, data;
+        const auto restore = dataHomeAt(data.path());
+        QVERIFY(QDir(dir.path()).mkdir("alpha"));
+        write(dir.filePath("alpha/inside.txt"), "inside");
+        write(dir.filePath("beta.txt"), "beta");
+        write(dir.filePath("gamma.txt"), "gamma");
+        write(dir.filePath(".hidden"), "secret");
+
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.filePath("theme"));
+        Places places(dir.path());
+        Thumbnails thumbnails(dir.filePath("cache"));
+        Plugins plugins(QStringLiteral("en"), {});
+        QQmlEngine engine;
+        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("plugin-icon", new PluginIconProvider);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("places", &places);
+        engine.rootContext()->setContextProperty("plugins", &plugins);
+        Windows windows(&engine, &plugins);
+        Backend *backend = windows.open(dir.path());
+        QVERIFY(backend);
+        QTRY_COMPARE(backend->folder()->count(), 3);
+        auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
+        QVERIFY(window);
+        window->setProperty("settled", true);
+        window->setProperty("viewMode", QStringLiteral("columns"));
+        window->resize(900, 500);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowFocused(window));
+
+        auto *pane = window->property("activePane").value<QQuickItem *>();
+        QVERIFY(pane);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+
+        // j / k move the cursor down and up.
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_K);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+
+        // Moving past the first or last item cycles around (for both arrows and Vim j/k).
+        QTest::keyClick(window, Qt::Key_K);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+
+        // l enters the selected folder; h returns to the parent.
+        QTest::keyClick(window, Qt::Key_L);
+        QTRY_COMPARE(backend->path(), dir.filePath("alpha"));
+        QTest::keyClick(window, Qt::Key_H);
+        QTRY_COMPARE(backend->path(), dir.path());
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+
+        // G jumps to the bottom, gg jumps back to the top.
+        QTest::keyClick(window, Qt::Key_G, Qt::ShiftModifier);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_G);
+        QCOMPARE(pane->property("pendingKey").toString(), QString("g"));
+        QTest::keyClick(window, Qt::Key_G);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(pane->property("pendingKey").toString(), QString());
+
+        // v enters visual mode; boundary moves clamp instead of wrapping;
+        // j extends selection; Escape exits and narrows.
+        QTest::keyClick(window, Qt::Key_V);
+        QCOMPARE(pane->property("visualMode").toBool(), true);
+        QTest::keyClick(window, Qt::Key_K);
+        QCOMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(backend->folder()->selectedCount(), 1);
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(backend->folder()->selectedCount(), 1);
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(backend->folder()->selectedCount(), 2);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(pane->property("visualMode").toBool(), false);
+        QCOMPARE(backend->folder()->selectedCount(), 1);
+        QCOMPARE(pane->property("currentIndex").toInt(), 1);
+
+        // r opens the rename dialog for the selected item (beta.txt).
+        QTest::keyClick(window, Qt::Key_R);
+        QTRY_COMPARE(pane->property("asking").toBool(), true);
+        QTRY_COMPARE(window->activeFocusItem()->property("text").toString(), QString("beta.txt"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(pane->property("asking").toBool(), false);
+
+        // dd moves beta.txt to trash; u restores it.
+        QTest::keyClick(window, Qt::Key_D);
+        QCOMPARE(pane->property("pendingKey").toString(), QString("d"));
+        QTest::keyClick(window, Qt::Key_D);
+        QTRY_VERIFY(!QFileInfo::exists(dir.filePath("beta.txt")));
+        QTest::keyClick(window, Qt::Key_U);
+        QTRY_VERIFY(QFileInfo::exists(dir.filePath("beta.txt")));
+
+        // . toggles hidden files on and off.
+        QTest::keyClick(window, Qt::Key_Period);
+        QTRY_COMPARE(backend->folder()->showHidden(), true);
+        QTRY_COMPARE(backend->folder()->count(), 4);
+        QTest::keyClick(window, Qt::Key_Period);
+        QTRY_COMPARE(backend->folder()->showHidden(), false);
+        QTRY_COMPARE(backend->folder()->count(), 3);
+
+        // yy copies and p pastes a duplicate in the current folder.
+        QTest::keyClick(window, Qt::Key_G, Qt::ShiftModifier);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Y);
+        QCOMPARE(pane->property("pendingKey").toString(), QString("y"));
+        QTest::keyClick(window, Qt::Key_Y);
+        QCOMPARE(pane->property("pendingKey").toString(), QString());
+        QTest::keyClick(window, Qt::Key_P);
+        QTRY_COMPARE(backend->folder()->count(), 4);
+
+        QPointer<QQuickWindow> closing = window;
+        window->close();
+        QTRY_VERIFY(!closing);
+    }
+
+    void tabsOpenSwitchAndCloseWithShortcuts()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkdir("sub"));
+        write(dir.filePath("sub/file.txt"), "hi");
+        write(dir.filePath("root.txt"), "root");
+
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.filePath("theme"));
+        Places places(dir.path());
+        Thumbnails thumbnails(dir.filePath("cache"));
+        Plugins plugins(QStringLiteral("en"), {});
+        QQmlEngine engine;
+        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("plugin-icon", new PluginIconProvider);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("places", &places);
+        engine.rootContext()->setContextProperty("plugins", &plugins);
+        Windows windows(&engine, &plugins);
+        Backend *backend = windows.open(dir.path());
+        QVERIFY(backend);
+        QTRY_COMPARE(backend->folder()->count(), 2);
+        auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
+        QVERIFY(window);
+        window->setProperty("settled", true);
+        window->resize(900, 500);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowFocused(window));
+
+        QCOMPARE(window->property("tabCount").toInt(), 1);
+        QCOMPARE(window->property("currentTab").toInt(), 0);
+
+        // Ctrl+T opens a second tab in the same folder and activates it.
+        QTest::keyClick(window, Qt::Key_T, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("tabCount").toInt(), 2);
+        QCOMPARE(window->property("currentTab").toInt(), 1);
+        auto *tab2 = window->property("activePane").value<QQuickItem *>();
+        QVERIFY(tab2);
+        // Tab bar always sits along the top edge even when the path bar is at the bottom.
+        auto *tabBar = window->findChild<QQuickItem *>("tabBar");
+        QVERIFY(tabBar);
+        QCOMPARE(window->property("barAtBottom").toBool(), true);
+        QCOMPARE(tabBar->y(), 0.0);
+        auto *tab2Backend = tab2->property("paneBackend").value<Backend *>();
+        QVERIFY(tab2Backend);
+        QTRY_COMPARE(tab2Backend->folder()->count(), 2);
+
+        // Navigate tab 2 into sub/; tab 1 stays at the root.
+        tab2Backend->navigate(dir.filePath("sub"));
+        QTRY_COMPARE(tab2Backend->path(), dir.filePath("sub"));
+        QCOMPARE(backend->path(), dir.path());
+        QCOMPARE(windows.latest(), tab2Backend);
+
+        // Alt+1 switches back to tab 1, Alt+2 switches to tab 2.
+        QTest::keyClick(window, Qt::Key_1, Qt::AltModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QCOMPARE(windows.latest(), backend);
+        QTest::keyClick(window, Qt::Key_2, Qt::AltModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 1);
+
+        // gt / gT cycle tabs like Vim.
+        QTest::keyClick(window, Qt::Key_G);
+        QTest::keyClick(window, Qt::Key_T);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_G);
+        QTest::keyClick(window, Qt::Key_T, Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 1);
+
+        // Ctrl+] and Ctrl+[ cycle tabs forward and backward.
+        QTest::keyClick(window, Qt::Key_BracketRight, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_BracketLeft, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 1);
+
+        // Closing tab 0 (initial leftPane) keeps tab 2 working as the remaining tab.
+        QTest::keyClick(window, Qt::Key_1, Qt::AltModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("tabCount").toInt(), 1);
+        QCOMPARE(window->property("currentTab").toInt(), 0);
+        QCOMPARE(windows.latest(), tab2Backend);
+
+        QPointer<QQuickWindow> closing = window;
+        window->close();
+        QTRY_VERIFY(!closing);
     }
 
 private:

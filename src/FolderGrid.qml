@@ -16,6 +16,12 @@ GridView {
     function stepRow(direction) { direction < 0 ? moveCurrentIndexUp() : moveCurrentIndexDown() }
     // Where the keyboard's menu (Alt+Return) opens: beside the cursor's item.
     function menuAnchor() { return currentItem }
+    readonly property alias visualMode: selecting.visualMode
+    function toggleVisual() { selecting.toggleVisual() }
+    function exitVisual(narrow) { selecting.exitVisual(narrow) }
+    function jumpFirst() { selecting.jumpFirst() }
+    function jumpLast() { selecting.jumpLast() }
+    function halfPage(direction) { selecting.halfPage(direction) }
 
     // A page is the rows in sight, less one, a whole row at a time.
     Selecting { id: selecting; view: grid; pageStep: Math.max(1, Math.floor(grid.height / grid.cellHeight) - 1) * Math.max(1, grid.columns) }
@@ -30,8 +36,27 @@ GridView {
             event.accepted = true
             return
         }
+        if (event.key === Qt.Key_Up && currentIndex < 0 && count > 0) {
+            currentIndex = count - 1
+            event.accepted = true
+            return
+        }
         // Mirrored, the next item is to the left, as the plain arrows know.
         const ahead = grid.effectiveLayoutDirection === Qt.RightToLeft ? -1 : 1
+        const plainOrShift = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+        if (plainOrShift) {
+            const vimStep = event.key === Qt.Key_H ? -ahead
+                          : event.key === Qt.Key_L ? ahead
+                          : event.key === Qt.Key_K ? -columns
+                          : event.key === Qt.Key_J ? columns
+                          : 0
+            if (vimStep !== 0) {
+                selecting.step(vimStep, shift)
+                event.accepted = true
+                return
+            }
+        }
         selecting.extendBy(event, event.key === Qt.Key_Left ? -ahead : event.key === Qt.Key_Right ? ahead
                                 : event.key === Qt.Key_Up ? -columns : event.key === Qt.Key_Down ? columns : 0)
     }
@@ -63,6 +88,7 @@ GridView {
     clip: true
     focus: true
     keyNavigationEnabled: true
+    keyNavigationWraps: !selecting.visualMode
     // No cursor of its own to start with: the pane puts it back where the
     // last view had it, and one on the first item would select that instead.
     currentIndex: -1

@@ -22,8 +22,23 @@ Rectangle {
             return
         }
         const page = flick.height - 40
-        const by = { [Qt.Key_Up]: -40, [Qt.Key_Down]: 40, [Qt.Key_PageUp]: -page, [Qt.Key_PageDown]: page,
-                     [Qt.Key_Home]: -flick.contentHeight, [Qt.Key_End]: flick.contentHeight }[event.key]
+        const half = Math.max(40, Math.round(page / 2))
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+        const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+        let by
+        if (ctrl && event.key === Qt.Key_D)
+            by = half
+        else if (ctrl && event.key === Qt.Key_U)
+            by = -half
+        else if (!ctrl && event.key === Qt.Key_J)
+            by = 40
+        else if (!ctrl && event.key === Qt.Key_K)
+            by = -40
+        else if (!ctrl && event.key === Qt.Key_G)
+            by = shift ? flick.contentHeight : -flick.contentHeight
+        else
+            by = { [Qt.Key_Up]: -40, [Qt.Key_Down]: 40, [Qt.Key_PageUp]: -page, [Qt.Key_PageDown]: page,
+                   [Qt.Key_Home]: -flick.contentHeight, [Qt.Key_End]: flick.contentHeight }[event.key]
         if (by === undefined)
             return
         flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + by))
@@ -38,35 +53,38 @@ Rectangle {
     readonly property bool mirrored: LayoutMirroring.enabled
     property var groups: [
         { title: qsTr("Moving around"), shortcuts: [
-            [qsTr("Move the selection"), [["←", "↑", "→", "↓"]]],
-            [qsTr("Into a folder / back out"), mirrored ? [["←"], ["→"]] : [["→"], ["←"]]],
+            [qsTr("Move the selection"), [["h", "j", "k", "l"], ["←", "↑", "→", "↓"]]],
+            [qsTr("Into a folder / back out"), mirrored ? [["h"], ["l"]] : [["l"], ["h"]]],
+            [qsTr("Top / bottom"), [["g", "g"], ["G"]]],
+            [qsTr("Half-page up / down"), [["Ctrl", "U"], ["Ctrl", "D"]]],
             [qsTr("A screenful up or down"), [["Page Up"], ["Page Down"]]],
-            [qsTr("Open"), [["⏎"]]],
-            [qsTr("Go to the parent folder"), [["Backspace"]]],
-            [qsTr("Back / forward"), [["Alt", "←"], ["Alt", "→"]]],
-            [qsTr("Go home"), [["Alt", "Home"]]],
+            [qsTr("Open"), [["o"], ["⏎"]]],
+            [qsTr("Go to the parent folder"), [["-"], ["Backspace"]]],
+            [qsTr("Back / forward"), [["H"], ["L"], ["Alt", "←→"]]],
+            [qsTr("Go home"), [["g", "h"], ["Alt", "Home"]]],
             [qsTr("Type a path or a server's address"), [["Ctrl", "L"]]],
             [qsTr("Search this folder and below"), [["/"]]],
             [qsTr("Search by extension, alone or after a name"), [["/", "~ext:jpg,png"]]],
             [qsTr("Sidebar, panes and details"), [["Tab"], ["Shift", "Tab"]]]
         ]},
         { title: qsTr("Selecting"), shortcuts: [
-            [qsTr("Select a range"), [["Shift", "~" + qsTr("click")], ["Shift", "↑↓"]]],
+            [qsTr("Visual select"), [["v"]]],
+            [qsTr("Select a range"), [["Shift", "J/K"], ["Shift", "↑↓"], ["Shift", "~" + qsTr("click")]]],
             [qsTr("Add or remove one"), [["Alt", "~" + qsTr("click")]]],
             [qsTr("Select with a rectangle"), [["~" + qsTr("drag on empty space")]]],
             [qsTr("Select everything"), [["Ctrl", "A"]]]
         ]},
         { title: qsTr("Files"), shortcuts: [
-            [qsTr("Copy, cut, paste"), [["Ctrl", "C"], ["Ctrl", "X"], ["Ctrl", "V"]]],
-            [qsTr("Copy the path as text"), [["Ctrl", "Shift", "C"]]],
-            [qsTr("Rename"), [["F2"]]],
+            [qsTr("Copy, cut, paste"), [["y", "y"], ["x"], ["p"], ["Ctrl", "C/X/V"]]],
+            [qsTr("Copy the path as text"), [["y", "p"], ["Ctrl", "Shift", "C"]]],
+            [qsTr("Rename"), [["r"], ["F2"]]],
             [qsTr("Duplicate"), [["Ctrl", "Shift", "D"]]],
-            [qsTr("New folder"), [["Ctrl", "Shift", "N"]]],
+            [qsTr("New folder"), [["a"], ["Ctrl", "Shift", "N"]]],
             [qsTr("Preview the selected file"), [["Space"]]],
-            [qsTr("Move to the trash"), [["Delete"]]],
-            [qsTr("Delete permanently (asks first)"), [["Shift", "Delete"]]],
-            [qsTr("Undo / redo"), [["Ctrl", "Z"], ["Ctrl", "Shift", "Z"]]],
-            [qsTr("Pin or unpin the folder"), [["Ctrl", "P"]]],
+            [qsTr("Move to the trash"), [["d", "d"], ["Delete"]]],
+            [qsTr("Delete permanently (asks first)"), [["D"], ["Shift", "Delete"]]],
+            [qsTr("Undo / redo"), [["u"], ["Ctrl", "R"]]],
+            [qsTr("Pin or unpin the folder"), [["P"], ["Ctrl", "P"]]],
             [qsTr("Everything else"), [["~" + qsTr("right-click")], ["Alt", "⏎"]]],
             [qsTr("Stop the work under way"), [["Escape"]]]
         ]},
@@ -74,13 +92,18 @@ Rectangle {
             [qsTr("Columns, list or grid"), [["Ctrl", "1"], ["Ctrl", "2"], ["Ctrl", "3"]]],
             [qsTr("Bigger, smaller or normal tiles and rows"), [["Ctrl", "="], ["Ctrl", "-"], ["Ctrl", "0"]]],
             [qsTr("Next or previous sort order"), [["S"], ["Shift", "S"]]],
-            [qsTr("Show hidden files"), [["Ctrl", "H"]]],
-            [qsTr("Reload"), [["F5"]]]
+            [qsTr("Show hidden files"), [["."], ["Ctrl", "H"]]],
+            [qsTr("Hide or show the sidebar"), [["Ctrl", "E"]]],
+            [qsTr("Move bar to top or bottom"), [["Ctrl", "Shift", "B"]]],
+            [qsTr("Reload"), [["R"], ["F5"]]]
         ]},
         { title: qsTr("Window"), shortcuts: [
             [qsTr("New window"), [["Ctrl", "N"]]],
+            [qsTr("New tab"), [["Ctrl", "T"]]],
+            [qsTr("Next / previous tab"), [["Ctrl", "[ ]"], ["g", "t"], ["g", "T"]]],
+            [qsTr("Switch to tab 1–9"), [["Alt", "1–9"]]],
             [qsTr("Split into two panes"), [["Ctrl", "Alt", "N"]]],
-            [qsTr("Close the right pane"), [["Ctrl", "W"]]],
+            [qsTr("Close tab or right pane"), [["Ctrl", "W"]]],
             [qsTr("Unpin from the sidebar"), [["Delete"]]],
             [qsTr("Show these shortcuts"), [["?"]]],
             [qsTr("Close the window"), [["Q"]]]
@@ -91,9 +114,11 @@ Rectangle {
     // to whichever is shortest, so they come out about as long. A column
     // narrows to fit a small window (the preview's can be 480 wide), its
     // descriptions eliding first, and what still doesn't fit scrolls.
-    readonly property int columnWidth: Math.min(400, Math.max(240, width - 64 - 56))
-    readonly property int columnGap: 48
-    readonly property int columnCount: Math.max(1, Math.min(3, Math.floor((width - 64 - 56 + columnGap) / (columnWidth + columnGap))))
+    readonly property int outerPad: width < 420 ? 16 : 64
+    readonly property int innerPad: width < 420 ? 14 : 28
+    readonly property int columnWidth: Math.min(440, Math.max(180, width - outerPad - innerPad * 2))
+    readonly property int columnGap: 40
+    readonly property int columnCount: Math.max(1, Math.min(3, Math.floor((width - outerPad - innerPad * 2 + columnGap) / (columnWidth + columnGap))))
     readonly property var columns: {
         const columns = [], lengths = []
         for (let i = 0; i < columnCount; ++i) {
@@ -112,8 +137,8 @@ Rectangle {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 64, content.implicitWidth + 56)
-        height: Math.min(parent.height - 64, content.implicitHeight + 56)
+        width: Math.min(parent.width - overlay.outerPad, content.implicitWidth + overlay.innerPad * 2)
+        height: Math.min(parent.height - overlay.outerPad, content.implicitHeight + overlay.innerPad * 2)
         color: theme.background
         border.width: 1
         border.color: Qt.alpha(theme.foreground, 0.16)
@@ -124,7 +149,7 @@ Rectangle {
         Flickable {
             id: flick
             anchors.fill: parent
-            anchors.margins: 28
+            anchors.margins: overlay.innerPad
             contentWidth: Math.max(width, content.implicitWidth)
             contentHeight: content.implicitHeight
             clip: true

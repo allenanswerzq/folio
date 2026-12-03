@@ -179,6 +179,15 @@ Item {
             onTapped: tile.clicked(tap.point.modifiers)
             onDoubleTapped: tile.activated()
         }
+        TapHandler {
+            acceptedButtons: Qt.MiddleButton
+            enabled: tile.isDir && (typeof chooser === "undefined" || !chooser)
+            onTapped: {
+                const w = ApplicationWindow.window
+                if (w && w.openTab)
+                    w.openTab(tile.path)
+            }
+        }
     }
 
     // A folder's outline: a card with a tab on its top left edge, drawn as

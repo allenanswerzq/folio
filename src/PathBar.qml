@@ -14,10 +14,19 @@ Rectangle {
     // The right pane of a split has a close button (Ctrl+W).
     property bool closable: false
     signal closeRequested()
+    // Drawn along the bottom edge (with top border and upward-opening menus)
+    // when true, or along the top edge when false.
+    property bool atBottom: false
     // The window's last bar has a quiet ? before its buttons, for finding the
     // shortcuts without knowing the key that shows them.
     property bool showsHelp: false
+    // In single-tab mode, offer a compact + button to open a second tab.
+    property bool showsNewTab: false
+    // Active Vim chord prefix (d, y, g) or visual selection state.
+    property string pendingKey: ""
+    property bool visualMode: false
     signal helpRequested()
+    signal newTabRequested()
     signal cycleView()
     signal editDone()
 
@@ -41,7 +50,17 @@ Rectangle {
             pane.focusView()
         if (editing)
             stopEditing()
-        menu.popup(button, LayoutMirroring.enabled ? button.width - menu.width : 0, button.height + 4)
+        let menuHeight = menu.implicitHeight > 0 ? menu.implicitHeight : menu.height
+        if (menuHeight <= 0) {
+            menuHeight = menu.topPadding + menu.bottomPadding
+            for (let i = 0; i < menu.count; ++i) {
+                const entry = menu.itemAt(i)
+                if (entry && entry.visible)
+                    menuHeight += entry.implicitHeight > 0 ? entry.implicitHeight : 32
+            }
+        }
+        const y = atBottom ? -menuHeight - 4 : button.height + 4
+        menu.popup(button, LayoutMirroring.enabled ? button.width - menu.width : 0, y)
     }
 
     // /: search this folder and every folder below it, as you type. The
@@ -84,25 +103,32 @@ Rectangle {
         function onQueryChanged() { if (backend.folder.query === "" && !searchField.activeFocus) searchField.text = "" }
     }
 
-    // Transparent: the window draws one bar across the whole top, so the
+    // Transparent: the window draws one bar across the whole edge, so the
     // path bars of one or two panes read as part of it.
     color: "transparent"
-    implicitHeight: Math.round(60 * theme.textScale)
+    implicitHeight: Math.round(26 * theme.textScale)
+    readonly property int buttonSize: Math.round(20 * theme.textScale)
+    readonly property real buttonGlyph: 13
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 26
+        anchors.leftMargin: bar.width < 400 ? 8 : 12
         // A file chooser's buttons sit as close to the window's edges as
-        // the bar's own sit to the top: 12 all round.
-        anchors.rightMargin: chooser ? 12 : 20
-        spacing: 4
+        // the bar's own sit to the top.
+        anchors.rightMargin: bar.width < 400 ? 6 : 8
+        spacing: 2
 
 
         PlainField {
             id: pathField
             Layout.fillWidth: true
+            Layout.preferredHeight: Math.round(20 * theme.textScale)
             visible: bar.editing
-            font.pixelSize: Math.round(14 * theme.textScale)
+            font.pixelSize: Math.round(12 * theme.textScale)
+            leftPadding: 7
+            rightPadding: 7
+            topPadding: 1
+            bottomPadding: 1
             placeholderText: qsTr("A folder, or a server's address like sftp://host/")
             onAccepted: {
                 if (backend.goTyped(text))
@@ -119,19 +145,23 @@ Rectangle {
         PlainField {
             id: searchField
             Layout.fillWidth: true
+            Layout.preferredHeight: Math.round(20 * theme.textScale)
             visible: bar.searching && !bar.editing
-            font.pixelSize: Math.round(14 * theme.textScale)
+            font.pixelSize: Math.round(12 * theme.textScale)
+            topPadding: 1
+            bottomPadding: 1
             // Room at the end for where it searches; padding isn't mirrored.
-            leftPadding: LayoutMirroring.enabled ? scope.implicitWidth + 24 + searchingSpinner.room : 12
-            rightPadding: LayoutMirroring.enabled ? 12 : scope.implicitWidth + 24 + searchingSpinner.room
+            readonly property int scopeRoom: scope.visible ? scope.implicitWidth + 18 : 8
+            leftPadding: LayoutMirroring.enabled ? scopeRoom + searchingSpinner.room : 8
+            rightPadding: LayoutMirroring.enabled ? 8 : scopeRoom + searchingSpinner.room
             // Turning while the search goes through the folders, beside
             // where it searches.
             Spinner {
                 id: searchingSpinner
                 readonly property int room: visible ? width + 10 : 0
                 visible: backend.folder.loading && backend.folder.query.length > 0
-                anchors.right: scope.left
-                anchors.rightMargin: 10
+                anchors.right: scope.visible ? scope.left : parent.right
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
             }
             // Where it searches, at the end of the field. Unlike a
@@ -139,6 +169,7 @@ Rectangle {
             // nothing below them.
             FolioText {
                 id: scope
+                visible: searchField.width >= 260
                 // Recents, Trash and plugins' views are named in C++, which
                 // retranslating QML doesn't redo.
                 readonly property string here: {
@@ -146,12 +177,12 @@ Rectangle {
                     return backend.crumbs.length > 0 ? backend.crumbs[backend.crumbs.length - 1].name : ""
                 }
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: backend.path.startsWith("plugin:") ? qsTr("Search %1").arg(here) : qsTr("Search %1 and below").arg(here)
                 textFormat: Text.PlainText
                 color: theme.secondaryForeground
-                size: 12
+                size: 11
             }
             onTextEdited: searchDelay.restart()
             // Enter or ↓ goes to the results, leaving the search up.
@@ -188,7 +219,7 @@ Rectangle {
                 // right edge by hand when mirrored.
                 x: LayoutMirroring.enabled ? parent.width - width : 0
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                spacing: 5
 
                 Repeater {
                     // Recents, Trash and plugins' views are named in C++, which
@@ -199,24 +230,24 @@ Rectangle {
                         required property var modelData
                         required property int index
                         readonly property bool last: index === backend.crumbs.length - 1
-                        spacing: 10
+                        spacing: 6
                         FolioText {
                             // No separator after / itself: "/ run", not "/ / run".
                             visible: crumb.index > 0 && !(crumb.index === 1 && backend.crumbs[0].name === "/")
                             text: "/"
                             color: Qt.alpha(theme.foreground, 0.35)
-                            size: 14
+                            size: 12
                         }
                         FolioText {
                             text: crumb.modelData.name
                             textFormat: Text.PlainText
                             color: crumb.last ? theme.brightForeground : crumbMouse.containsMouse ? theme.foreground : theme.secondaryForeground
-                            size: 14
+                            size: 12
                             font.weight: crumb.last ? Font.DemiBold : Font.Normal
                             MouseArea {
                                 id: crumbMouse
                                 anchors.fill: parent
-                                anchors.margins: -4
+                                anchors.margins: -3
                                 hoverEnabled: true
                                 // The folder you're in opens the path for typing, as Ctrl+L does.
                                 cursorShape: crumb.last ? Qt.IBeamCursor : Qt.PointingHandCursor
@@ -228,14 +259,49 @@ Rectangle {
             }
         }
 
-        Item { implicitWidth: 16 }
+        Item { implicitWidth: 6 }
+        Rectangle {
+            visible: bar.visualMode
+            implicitWidth: visualLabel.implicitWidth + 10
+            implicitHeight: Math.round(16 * theme.textScale)
+            radius: Math.min(3, theme.radius)
+            color: Qt.alpha(theme.accent, 0.16)
+            border.width: 1
+            border.color: Qt.alpha(theme.accent, 0.45)
+            FolioText {
+                id: visualLabel
+                anchors.centerIn: parent
+                text: "VISUAL"
+                color: theme.accent
+                size: 10
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.6
+            }
+        }
+        Rectangle {
+            visible: bar.pendingKey.length > 0
+            implicitWidth: Math.max(Math.round(18 * theme.textScale), chordLabel.implicitWidth + 8)
+            implicitHeight: Math.round(16 * theme.textScale)
+            radius: Math.min(3, theme.radius)
+            color: Qt.alpha(theme.foreground, 0.08)
+            border.width: 1
+            border.color: Qt.alpha(theme.foreground, 0.22)
+            FolioText {
+                id: chordLabel
+                anchors.centerIn: parent
+                text: bar.pendingKey
+                color: theme.accent
+                size: 11
+                font.weight: Font.DemiBold
+            }
+        }
         // First of the buttons, before those for the folder shown.
         AbstractButton {
             id: help
             visible: bar.showsHelp
             // As wide as the buttons beside it, the ? itself smaller.
-            implicitWidth: Math.round(36 * theme.textScale)
-            implicitHeight: Math.round(36 * theme.textScale)
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
             focusPolicy: Qt.NoFocus
             hoverEnabled: true
             text: qsTr("Keyboard shortcuts")
@@ -248,8 +314,8 @@ Rectangle {
             contentItem: Item {
                 Rectangle {
                     anchors.centerIn: parent
-                    width: Math.round(22 * theme.textScale)
-                    height: Math.round(22 * theme.textScale)
+                    width: Math.round(16 * theme.textScale)
+                    height: Math.round(16 * theme.textScale)
                     radius: width / 2
                     color: "transparent"
                     border.width: 1
@@ -257,12 +323,21 @@ Rectangle {
                     FolioText {
                         anchors.centerIn: parent
                         text: "?"
-                        size: 13
+                        size: 10
                         color: help.hovered ? theme.foreground : Qt.alpha(theme.secondaryForeground, 0.6)
                     }
                 }
             }
             background: null
+        }
+        IconButton {
+            visible: bar.showsNewTab
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
+            glyph: "plus"
+            text: qsTr("New tab")
+            onClicked: bar.newTabRequested()
         }
         // In a file chooser, the app's filters when it gives a choice of
         // them: a menu under the button, which names the one in use on
@@ -270,6 +345,9 @@ Rectangle {
         IconButton {
             id: filterButton
             visible: !!chooser && chooser.filters.length > 1 && !bar.closable
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             glyph: "filter"
             text: chooser ? chooser.filters[chooser.filter] || "" : ""
             active: filterMenu.visible
@@ -293,6 +371,9 @@ Rectangle {
         }
         // Shows the current view; clicking moves to the next one.
         IconButton {
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             glyph: bar.viewMode
             // Names what a click does, like the buttons beside it.
             text: bar.viewMode === "columns" ? qsTr("Show as list")
@@ -302,6 +383,9 @@ Rectangle {
         }
         IconButton {
             id: sortButton
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             // Shows the order in use, and says it on hover.
             glyph: bar.currentSort.glyph
             text: bar.currentSort.tip
@@ -326,6 +410,9 @@ Rectangle {
         }
         IconButton {
             visible: bar.closable
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             glyph: "close"
             text: qsTr("Close this pane")
             onClicked: bar.closeRequested()
@@ -345,5 +432,10 @@ Rectangle {
         }
     }
 
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.alpha(theme.foreground, 0.12) }
+    Rectangle {
+        y: bar.atBottom ? 0 : parent.height - 1
+        width: parent.width
+        height: 1
+        color: Qt.alpha(theme.foreground, 0.12)
+    }
 }
