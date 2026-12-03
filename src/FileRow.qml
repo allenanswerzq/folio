@@ -49,7 +49,7 @@ Item {
     // then the size. (The icon says what kind a file is; there's no column
     // for it.)
     readonly property bool showDate: detailed && width >= 480
-    readonly property bool showSize: detailed && width >= 380
+    readonly property bool showSize: detailed && width >= 360
 
     readonly property string glyph: row.isDir ? "folder"
                                   : row.kind === "item" ? row.icon
@@ -84,11 +84,12 @@ Item {
 
     RowLayout {
         anchors.fill: parent
+        readonly property bool compact: row.width < 360
         // Each level is indented by half a picture and 10, which keeps an
         // open folder's arrows under its picture at any size.
-        anchors.leftMargin: row.tree ? 4 + row.depth * (Math.round(row.picture / 2) + 10) : 14
-        anchors.rightMargin: 14
-        spacing: 12
+        anchors.leftMargin: row.tree ? (compact ? 2 : 4) + row.depth * (Math.round(row.picture / 2) + (compact ? 6 : 10)) : (compact ? 8 : 14)
+        anchors.rightMargin: compact ? 8 : 14
+        spacing: compact ? 8 : 12
 
         // The folder's arrow: pointing on (with the reading direction)
         // while it's closed, down while it's open.
@@ -158,7 +159,7 @@ Item {
         // Latin name would sit at the far end of a right-to-left row.
         FolioText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 120
+            Layout.minimumWidth: 48
             horizontalAlignment: Text.AlignLeft
             text: row.name
             textFormat: Text.PlainText

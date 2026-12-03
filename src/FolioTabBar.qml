@@ -19,9 +19,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 8
-        spacing: 6
+        anchors.leftMargin: tabBar.width < 400 ? 6 : 12
+        anchors.rightMargin: tabBar.width < 400 ? 6 : 8
+        spacing: tabBar.width < 400 ? 4 : 6
 
         // Tmux-style session badge on the left.
         Rectangle {
@@ -90,7 +90,7 @@ Rectangle {
                         readonly property bool showClose: tabBar.tabs.length > 1 && (tabHover.hovered || closeButton.hovered || active)
 
                         height: tabRow.height
-                        width: Math.min(Math.round(190 * theme.textScale), tabContent.implicitWidth + 16)
+                        width: Math.min(Math.round(190 * theme.textScale), Math.max(72, Math.round(tabFlick.width * 0.6)), tabContent.implicitWidth + 16)
                         onActiveChanged: if (active) Qt.callLater(() => tabFlick.ensureVisible(tab))
 
                         Rectangle {

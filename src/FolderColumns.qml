@@ -10,7 +10,7 @@ Item {
     id: view
 
     property alias currentIndex: here.currentIndex
-    readonly property int columnWidth: Math.round(260 * theme.textScale)
+    readonly property int columnWidth: Math.min(Math.round(260 * theme.textScale), Math.max(160, Math.floor(width)))
     readonly property int rowHeight: Math.round(32 * theme.textScale)
     // The pane whose selected file the details column describes.
     property var detailsPane: null
@@ -341,7 +341,7 @@ Item {
                 onLoaded: {
                     // All the room right of the columns in sight, and no
                     // narrower than it reads well.
-                    item.width = Qt.binding(() => Math.max(300, flick.width - (trail.count - view.hidden + 1) * (view.columnWidth + 1)))
+                    item.width = Qt.binding(() => Math.max(Math.min(300, flick.width), flick.width - (trail.count - view.hidden + 1) * (view.columnWidth + 1)))
                     item.height = Qt.binding(() => row.height)
                     item.folderPane = Qt.binding(() => view.detailsPane)
                 }

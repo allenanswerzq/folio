@@ -139,6 +139,9 @@ FileListView {
 
     FolioText {
         anchors.centerIn: parent
+        width: Math.max(0, parent.width - 24)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
         // A search says it's looking until it finds something, or is done.
         readonly property bool searching: backend.folder.loading && backend.folder.query.length > 0
         visible: list.count === 0 && (!backend.folder.loading || searching) && backend.folder.error.length === 0

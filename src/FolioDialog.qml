@@ -40,9 +40,12 @@ FocusScope {
     MouseArea { anchors.fill: parent; onClicked: dialog.scrimClicked() }
 
     Rectangle {
+        id: card
+        readonly property int outerPad: parent.width < 420 ? 20 : 64
+        readonly property int innerPad: width < 340 ? 16 : 28
         anchors.centerIn: parent
-        width: Math.min(parent.width - 64, dialog.cardWidth)
-        height: column.implicitHeight + 56
+        width: Math.min(parent.width - outerPad, dialog.cardWidth)
+        height: Math.min(parent.height - 24, column.implicitHeight + innerPad * 2)
         color: theme.background
         border.width: 1
         border.color: dialog.edge
@@ -52,7 +55,7 @@ FocusScope {
         ColumnLayout {
             id: column
             anchors.fill: parent
-            anchors.margins: 28
+            anchors.margins: card.innerPad
             spacing: 16
 
             // A title can name a file, and a long name wraps rather than

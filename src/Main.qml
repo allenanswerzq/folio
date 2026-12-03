@@ -13,8 +13,8 @@ ApplicationWindow {
     // A file chooser's window is a dialog, the size of GTK's.
     width: chooser ? 875 : 1280
     height: chooser ? 600 : 800
-    minimumWidth: 720
-    minimumHeight: 460
+    minimumWidth: 260
+    minimumHeight: 240
     visible: true
     // The backend's title (Home, Trash) is translated in C++, which
     // retranslating QML doesn't redo, so the language is read here too.
@@ -311,7 +311,7 @@ ApplicationWindow {
                 onFormatRequested: (disk) => win.activePane.formatDrive(disk)
                 Layout.topMargin: win.barAtBottom ? 0 : parent.parent.barHeight
                 Layout.bottomMargin: win.barAtBottom ? parent.parent.barHeight : 0
-                Layout.preferredWidth: Math.round(190 * theme.textScale)
+                Layout.preferredWidth: Math.min(Math.round(190 * theme.textScale), Math.max(120, Math.round(win.width * 0.42)))
                 Layout.fillHeight: true
             }
             Rectangle {

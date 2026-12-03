@@ -10820,6 +10820,14 @@ private slots:
     void sidebarHiddenByDefaultAndToggledWithCtrlE()
     {
         QTemporaryDir dir;
+        const QByteArray oldConfig = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(dir.filePath("config")));
+        const auto restoreConfig = qScopeGuard([&] {
+            if (oldConfig.isNull())
+                qunsetenv("XDG_CONFIG_HOME");
+            else
+                qputenv("XDG_CONFIG_HOME", oldConfig);
+        });
         write(dir.filePath("a.txt"), "a");
 
         Translator translator(dir.filePath("language"));
@@ -10850,6 +10858,16 @@ private slots:
         QCOMPARE(window->property("sidebarShown").toBool(), false);
         // Bar sits at the bottom by default and toggles to the top with Ctrl+Shift+B.
         QCOMPARE(window->property("barAtBottom").toBool(), true);
+        // Window can shrink down to a 1/3-screen narrow list (<= 320px wide).
+        QVERIFY(window->minimumWidth() <= 300);
+        QVERIFY(window->minimumHeight() <= 260);
+        window->setProperty("viewMode", QStringLiteral("list"));
+        window->resize(320, 480);
+        QTRY_COMPARE(window->width(), 320);
+        QTRY_COMPARE(window->property("viewMode").toString(), QStringLiteral("list"));
+        window->setProperty("viewMode", QStringLiteral("columns"));
+        window->resize(900, 500);
+        QTRY_COMPARE(window->width(), 900);
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_COMPARE(window->property("barAtBottom").toBool(), false);
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
@@ -10921,6 +10939,7 @@ private slots:
         auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
         QVERIFY(window);
         window->setProperty("settled", true);
+        window->setProperty("viewMode", QStringLiteral("columns"));
         window->resize(900, 500);
         window->show();
         window->requestActivate();

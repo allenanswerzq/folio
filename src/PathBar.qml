@@ -112,10 +112,10 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
+        anchors.leftMargin: bar.width < 400 ? 8 : 12
         // A file chooser's buttons sit as close to the window's edges as
         // the bar's own sit to the top.
-        anchors.rightMargin: chooser ? 8 : 8
+        anchors.rightMargin: bar.width < 400 ? 6 : 8
         spacing: 2
 
 
@@ -151,15 +151,16 @@ Rectangle {
             topPadding: 1
             bottomPadding: 1
             // Room at the end for where it searches; padding isn't mirrored.
-            leftPadding: LayoutMirroring.enabled ? scope.implicitWidth + 18 + searchingSpinner.room : 8
-            rightPadding: LayoutMirroring.enabled ? 8 : scope.implicitWidth + 18 + searchingSpinner.room
+            readonly property int scopeRoom: scope.visible ? scope.implicitWidth + 18 : 8
+            leftPadding: LayoutMirroring.enabled ? scopeRoom + searchingSpinner.room : 8
+            rightPadding: LayoutMirroring.enabled ? 8 : scopeRoom + searchingSpinner.room
             // Turning while the search goes through the folders, beside
             // where it searches.
             Spinner {
                 id: searchingSpinner
                 readonly property int room: visible ? width + 10 : 0
                 visible: backend.folder.loading && backend.folder.query.length > 0
-                anchors.right: scope.left
+                anchors.right: scope.visible ? scope.left : parent.right
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -168,6 +169,7 @@ Rectangle {
             // nothing below them.
             FolioText {
                 id: scope
+                visible: searchField.width >= 260
                 // Recents, Trash and plugins' views are named in C++, which
                 // retranslating QML doesn't redo.
                 readonly property string here: {

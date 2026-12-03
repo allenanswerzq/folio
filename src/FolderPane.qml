@@ -546,8 +546,8 @@ FocusScope {
             enabled: !pane.asking
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: pane.viewMode === "grid" ? 16 : pane.viewMode === "list" ? 10 : 0
-            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 12
+            Layout.leftMargin: pane.viewMode === "grid" ? (pane.width < 420 ? 8 : 16) : pane.viewMode === "list" ? (pane.width < 420 ? 4 : 10) : 0
+            Layout.rightMargin: pane.viewMode === "columns" ? 0 : (pane.width < 420 ? 4 : 12)
             source: pane.viewMode === "list" ? "FolderList.qml"
                   : pane.viewMode === "columns" ? "FolderColumns.qml"
                   : "FolderGrid.qml"

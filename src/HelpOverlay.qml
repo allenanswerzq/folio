@@ -114,9 +114,11 @@ Rectangle {
     // to whichever is shortest, so they come out about as long. A column
     // narrows to fit a small window (the preview's can be 480 wide), its
     // descriptions eliding first, and what still doesn't fit scrolls.
-    readonly property int columnWidth: Math.min(440, Math.max(240, width - 64 - 56))
+    readonly property int outerPad: width < 420 ? 16 : 64
+    readonly property int innerPad: width < 420 ? 14 : 28
+    readonly property int columnWidth: Math.min(440, Math.max(180, width - outerPad - innerPad * 2))
     readonly property int columnGap: 40
-    readonly property int columnCount: Math.max(1, Math.min(3, Math.floor((width - 64 - 56 + columnGap) / (columnWidth + columnGap))))
+    readonly property int columnCount: Math.max(1, Math.min(3, Math.floor((width - outerPad - innerPad * 2 + columnGap) / (columnWidth + columnGap))))
     readonly property var columns: {
         const columns = [], lengths = []
         for (let i = 0; i < columnCount; ++i) {
@@ -135,8 +137,8 @@ Rectangle {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 64, content.implicitWidth + 56)
-        height: Math.min(parent.height - 64, content.implicitHeight + 56)
+        width: Math.min(parent.width - overlay.outerPad, content.implicitWidth + overlay.innerPad * 2)
+        height: Math.min(parent.height - overlay.outerPad, content.implicitHeight + overlay.innerPad * 2)
         color: theme.background
         border.width: 1
         border.color: Qt.alpha(theme.foreground, 0.16)
@@ -147,7 +149,7 @@ Rectangle {
         Flickable {
             id: flick
             anchors.fill: parent
-            anchors.margins: 28
+            anchors.margins: overlay.innerPad
             contentWidth: Math.max(width, content.implicitWidth)
             contentHeight: content.implicitHeight
             clip: true
