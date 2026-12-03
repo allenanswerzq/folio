@@ -66,8 +66,8 @@ ApplicationWindow {
     // Columns on a first launch; after that, whichever view was used last.
     property string viewMode: "columns"
     property real zoom: 1
-    // Hidden by default for the folders' room; Ctrl+E shows or hides it and
-    // remembers the choice between launches.
+    // Always hidden by default when a window opens so folders get the full
+    // width; Ctrl+E shows or hides it for the current window.
     property bool sidebarShown: false
     // Path bar sits at the bottom by default for a minimal tmux/Vim feel
     // (while the tab strip stays on top); set barAtBottom=false in folio.conf
@@ -106,7 +106,6 @@ ApplicationWindow {
     Settings {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
-        property alias sidebarShown: win.sidebarShown
         property alias barAtBottom: win.barAtBottom
     }
 
