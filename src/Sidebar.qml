@@ -240,12 +240,12 @@ Rectangle {
     }
 
     component SectionLabel: FolioText {
-        Layout.topMargin: 21
-        Layout.leftMargin: 14
-        Layout.bottomMargin: 6
+        Layout.topMargin: 12
+        Layout.leftMargin: 8
+        Layout.bottomMargin: 2
         color: theme.secondaryForeground
-        size: 11
-        font.letterSpacing: 1.3
+        size: 10
+        font.letterSpacing: 1.1
         font.capitalization: Font.AllUppercase
     }
 
@@ -266,16 +266,16 @@ Rectangle {
         property string detail
         // Room at the row's far end (its left, when mirrored), for a button
         // over it. Padding isn't mirrored by itself.
-        property real endPadding: 14
+        property real endPadding: 8
         // What a plugin says about this folder: a status, and an icon of
         // its own.
         readonly property var mark: dropPath.length > 0 ? plugins.marks[dropPath] : undefined
 
         Layout.fillWidth: true
-        implicitHeight: detail.length > 0 ? Math.max(44, Math.round(40 * theme.textScale))
-                                          : Math.max(34, Math.round(28 * theme.textScale))
-        leftPadding: mirrored ? endPadding : 14
-        rightPadding: mirrored ? 14 : endPadding
+        implicitHeight: detail.length > 0 ? Math.round(34 * theme.textScale)
+                                          : Math.round(24 * theme.textScale)
+        leftPadding: mirrored ? endPadding : 8
+        rightPadding: mirrored ? 8 : endPadding
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
         Accessible.name: text
@@ -305,17 +305,18 @@ Rectangle {
             }
         }
         contentItem: RowLayout {
-            spacing: 14
+            spacing: 8
             // Kept in its place, but empty, while the row shows a button
             // over it. A plugin's mark can give the row an icon of its own.
             Glyph {
                 name: row.mark && row.mark.icon ? row.mark.icon : row.glyph
+                size: 14
                 opacity: row.glyph ? 1 : 0
                 color: row.active ? theme.brightForeground : theme.foreground
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: 0
                 // Set, so that they're mirrored: left as they are, Latin
                 // text would follow its own script and stay on the left.
                 FolioText {
@@ -325,6 +326,7 @@ Rectangle {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: row.active ? theme.brightForeground : theme.foreground
+                    size: 12
                 }
                 FolioText {
                     Layout.fillWidth: true
@@ -333,7 +335,7 @@ Rectangle {
                     text: row.detail
                     elide: Text.ElideRight
                     color: theme.secondaryForeground
-                    size: 11
+                    size: 10
                 }
             }
             FolioText {
@@ -342,7 +344,7 @@ Rectangle {
                 text: said
                 color: !row.mark ? row.statusColor : row.mark.tone === "error" ? theme.red
                      : row.mark.tone === "warning" ? theme.yellow : theme.secondaryForeground
-                size: 11
+                size: 10
             }
         }
     }
@@ -367,9 +369,9 @@ Rectangle {
 
         ColumnLayout {
             id: column
-            x: 8
-            y: 10
-            width: sidebar.width - 16
+            x: 6
+            y: 6
+            width: sidebar.width - 12
             spacing: 1
 
             // The section's label is home itself: click it to go there.
@@ -426,7 +428,7 @@ Rectangle {
                     // The name ends short of the unpin button while it shows:
                     // hovered, or on the keyboard's row, where Delete does
                     // the same.
-                    endPadding: unpin.visible ? unpin.implicitWidth + 6 : 14
+                    endPadding: unpin.visible ? unpin.implicitWidth + 4 : 8
                     TapHandler {
                         acceptedButtons: Qt.RightButton
                         onTapped: sidebar.showPlaceMenu(pinRow.modelData, true, null)
@@ -435,8 +437,9 @@ Rectangle {
                         id: unpin
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: Math.round(28 * theme.textScale)
-                        implicitHeight: Math.round(28 * theme.textScale)
+                        implicitWidth: Math.round(20 * theme.textScale)
+                        implicitHeight: Math.round(20 * theme.textScale)
+                        glyphSize: 11
                         visible: pinRow.hovered || hovered || pinRow.keyed
                         glyph: "close"
                         text: qsTr("Unpin")
@@ -446,7 +449,7 @@ Rectangle {
             }
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 34
+                implicitHeight: Math.round(26 * theme.textScale)
                 visible: sidebar.dragging
                 color: Qt.alpha(theme.accent, pinDrop.containsDrag ? 0.22 : 0.08)
                 border.width: pinDrop.containsDrag ? 2 : 1
@@ -523,10 +526,11 @@ Rectangle {
                         id: eject
                         // Where the drive's own icon is, centered on it.
                         anchors.left: parent.left
-                        anchors.leftMargin: driveRow.leftPadding + Math.round(9 * theme.textScale) - width / 2
+                        anchors.leftMargin: driveRow.leftPadding + Math.round(7 * theme.textScale) - width / 2
                         anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: Math.round(28 * theme.textScale)
-                        implicitHeight: Math.round(28 * theme.textScale)
+                        implicitWidth: Math.round(20 * theme.textScale)
+                        implicitHeight: Math.round(20 * theme.textScale)
+                        glyphSize: 11
                         visible: driveRow.modelData.release !== "" && (driveRow.hovered || hovered || driveRow.keyed)
                         glyph: "eject"
                         text: driveRow.modelData.release === "eject" ? qsTr("Eject") : qsTr("Unmount")
@@ -561,13 +565,14 @@ Rectangle {
                             glyph: modelData.icon
                             active: sidebar.inside(modelData.root)
                             onClicked: sidebar.target.open(modelData.path)
-                            endPadding: forgetItem.visible ? forgetItem.implicitWidth + 6 : 14
+                            endPadding: forgetItem.visible ? forgetItem.implicitWidth + 4 : 8
                             IconButton {
                                 id: forgetItem
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                implicitWidth: Math.round(28 * theme.textScale)
-                                implicitHeight: Math.round(28 * theme.textScale)
+                                implicitWidth: Math.round(20 * theme.textScale)
+                                implicitHeight: Math.round(20 * theme.textScale)
+                                glyphSize: 11
                                 visible: itemRow.modelData.forgettable && (itemRow.hovered || hovered || itemRow.keyed)
                                 glyph: "close"
                                 text: qsTr("Remove from the sidebar")

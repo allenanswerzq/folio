@@ -311,7 +311,7 @@ ApplicationWindow {
                 onFormatRequested: (disk) => win.activePane.formatDrive(disk)
                 Layout.topMargin: win.barAtBottom ? 0 : parent.parent.barHeight
                 Layout.bottomMargin: win.barAtBottom ? parent.parent.barHeight : 0
-                Layout.preferredWidth: Math.min(Math.round(190 * theme.textScale), Math.max(120, Math.round(win.width * 0.42)))
+                Layout.preferredWidth: Math.min(Math.round(160 * theme.textScale), Math.max(115, Math.round(win.width * 0.38)))
                 Layout.fillHeight: true
             }
             Rectangle {
