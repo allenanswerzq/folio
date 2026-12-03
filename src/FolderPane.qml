@@ -432,7 +432,7 @@ FocusScope {
         // Problems and slow work are said in the window, not swallowed.
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 40
+            implicitHeight: Math.round(32 * theme.textScale)
             visible: bannerText.text.length > 0
             color: backend.message.length > 0 || backend.folder.error.length > 0 ? Qt.alpha(theme.red, 0.14) : Qt.alpha(theme.accent, 0.10)
             RowLayout {
@@ -479,7 +479,7 @@ FocusScope {
             }
         }
 
-        Item { implicitHeight: 16 }
+        Item { implicitHeight: 4 }
 
         // Columns, list or grid: each takes the folder's model and keeps the
         // pane's one selection. Loaded by URL so unused views aren't compiled
@@ -489,8 +489,8 @@ FocusScope {
             enabled: !pane.asking
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: pane.viewMode === "grid" ? 24 : pane.viewMode === "list" ? 20 : 0
-            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 24
+            Layout.leftMargin: pane.viewMode === "grid" ? 16 : pane.viewMode === "list" ? 10 : 0
+            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 12
             source: pane.viewMode === "list" ? "FolderList.qml"
                   : pane.viewMode === "columns" ? "FolderColumns.qml"
                   : "FolderGrid.qml"

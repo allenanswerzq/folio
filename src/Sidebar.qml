@@ -304,15 +304,15 @@ Rectangle {
     Flickable {
         id: flick
         anchors.fill: parent
-        contentHeight: column.implicitHeight + 20
+        contentHeight: column.implicitHeight + 12
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
         ColumnLayout {
             id: column
-            x: 12
-            y: 20
-            width: sidebar.width - 24
+            x: 8
+            y: 10
+            width: sidebar.width - 16
             spacing: 1
 
             // The section's label is home itself: click it to go there.

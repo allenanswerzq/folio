@@ -87,22 +87,29 @@ Rectangle {
     // Transparent: the window draws one bar across the whole top, so the
     // path bars of one or two panes read as part of it.
     color: "transparent"
-    implicitHeight: Math.round(60 * theme.textScale)
+    implicitHeight: Math.round(34 * theme.textScale)
+    readonly property int buttonSize: Math.round(26 * theme.textScale)
+    readonly property real buttonGlyph: 15
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 26
+        anchors.leftMargin: 14
         // A file chooser's buttons sit as close to the window's edges as
-        // the bar's own sit to the top: 12 all round.
-        anchors.rightMargin: chooser ? 12 : 20
-        spacing: 4
+        // the bar's own sit to the top.
+        anchors.rightMargin: chooser ? 8 : 10
+        spacing: 2
 
 
         PlainField {
             id: pathField
             Layout.fillWidth: true
+            Layout.preferredHeight: Math.round(24 * theme.textScale)
             visible: bar.editing
-            font.pixelSize: Math.round(14 * theme.textScale)
+            font.pixelSize: Math.round(13 * theme.textScale)
+            leftPadding: 8
+            rightPadding: 8
+            topPadding: 2
+            bottomPadding: 2
             placeholderText: qsTr("A folder, or a server's address like sftp://host/")
             onAccepted: {
                 if (backend.goTyped(text))
@@ -119,11 +126,14 @@ Rectangle {
         PlainField {
             id: searchField
             Layout.fillWidth: true
+            Layout.preferredHeight: Math.round(24 * theme.textScale)
             visible: bar.searching && !bar.editing
-            font.pixelSize: Math.round(14 * theme.textScale)
+            font.pixelSize: Math.round(13 * theme.textScale)
+            topPadding: 2
+            bottomPadding: 2
             // Room at the end for where it searches; padding isn't mirrored.
-            leftPadding: LayoutMirroring.enabled ? scope.implicitWidth + 24 + searchingSpinner.room : 12
-            rightPadding: LayoutMirroring.enabled ? 12 : scope.implicitWidth + 24 + searchingSpinner.room
+            leftPadding: LayoutMirroring.enabled ? scope.implicitWidth + 18 + searchingSpinner.room : 8
+            rightPadding: LayoutMirroring.enabled ? 8 : scope.implicitWidth + 18 + searchingSpinner.room
             // Turning while the search goes through the folders, beside
             // where it searches.
             Spinner {
@@ -131,7 +141,7 @@ Rectangle {
                 readonly property int room: visible ? width + 10 : 0
                 visible: backend.folder.loading && backend.folder.query.length > 0
                 anchors.right: scope.left
-                anchors.rightMargin: 10
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
             }
             // Where it searches, at the end of the field. Unlike a
@@ -146,12 +156,12 @@ Rectangle {
                     return backend.crumbs.length > 0 ? backend.crumbs[backend.crumbs.length - 1].name : ""
                 }
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: backend.path.startsWith("plugin:") ? qsTr("Search %1").arg(here) : qsTr("Search %1 and below").arg(here)
                 textFormat: Text.PlainText
                 color: theme.secondaryForeground
-                size: 12
+                size: 11
             }
             onTextEdited: searchDelay.restart()
             // Enter or ↓ goes to the results, leaving the search up.
@@ -188,7 +198,7 @@ Rectangle {
                 // right edge by hand when mirrored.
                 x: LayoutMirroring.enabled ? parent.width - width : 0
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                spacing: 6
 
                 Repeater {
                     // Recents, Trash and plugins' views are named in C++, which
@@ -199,24 +209,24 @@ Rectangle {
                         required property var modelData
                         required property int index
                         readonly property bool last: index === backend.crumbs.length - 1
-                        spacing: 10
+                        spacing: 6
                         FolioText {
                             // No separator after / itself: "/ run", not "/ / run".
                             visible: crumb.index > 0 && !(crumb.index === 1 && backend.crumbs[0].name === "/")
                             text: "/"
                             color: Qt.alpha(theme.foreground, 0.35)
-                            size: 14
+                            size: 13
                         }
                         FolioText {
                             text: crumb.modelData.name
                             textFormat: Text.PlainText
                             color: crumb.last ? theme.brightForeground : crumbMouse.containsMouse ? theme.foreground : theme.secondaryForeground
-                            size: 14
+                            size: 13
                             font.weight: crumb.last ? Font.DemiBold : Font.Normal
                             MouseArea {
                                 id: crumbMouse
                                 anchors.fill: parent
-                                anchors.margins: -4
+                                anchors.margins: -3
                                 hoverEnabled: true
                                 // The folder you're in opens the path for typing, as Ctrl+L does.
                                 cursorShape: crumb.last ? Qt.IBeamCursor : Qt.PointingHandCursor
@@ -228,14 +238,14 @@ Rectangle {
             }
         }
 
-        Item { implicitWidth: 16 }
+        Item { implicitWidth: 6 }
         // First of the buttons, before those for the folder shown.
         AbstractButton {
             id: help
             visible: bar.showsHelp
             // As wide as the buttons beside it, the ? itself smaller.
-            implicitWidth: Math.round(36 * theme.textScale)
-            implicitHeight: Math.round(36 * theme.textScale)
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
             focusPolicy: Qt.NoFocus
             hoverEnabled: true
             text: qsTr("Keyboard shortcuts")
@@ -248,8 +258,8 @@ Rectangle {
             contentItem: Item {
                 Rectangle {
                     anchors.centerIn: parent
-                    width: Math.round(22 * theme.textScale)
-                    height: Math.round(22 * theme.textScale)
+                    width: Math.round(18 * theme.textScale)
+                    height: Math.round(18 * theme.textScale)
                     radius: width / 2
                     color: "transparent"
                     border.width: 1
@@ -257,7 +267,7 @@ Rectangle {
                     FolioText {
                         anchors.centerIn: parent
                         text: "?"
-                        size: 13
+                        size: 11
                         color: help.hovered ? theme.foreground : Qt.alpha(theme.secondaryForeground, 0.6)
                     }
                 }
@@ -270,6 +280,9 @@ Rectangle {
         IconButton {
             id: filterButton
             visible: !!chooser && chooser.filters.length > 1 && !bar.closable
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             glyph: "filter"
             text: chooser ? chooser.filters[chooser.filter] || "" : ""
             active: filterMenu.visible
@@ -293,6 +306,9 @@ Rectangle {
         }
         // Shows the current view; clicking moves to the next one.
         IconButton {
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             glyph: bar.viewMode
             // Names what a click does, like the buttons beside it.
             text: bar.viewMode === "columns" ? qsTr("Show as list")
@@ -302,6 +318,9 @@ Rectangle {
         }
         IconButton {
             id: sortButton
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             // Shows the order in use, and says it on hover.
             glyph: bar.currentSort.glyph
             text: bar.currentSort.tip
@@ -326,6 +345,9 @@ Rectangle {
         }
         IconButton {
             visible: bar.closable
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
             glyph: "close"
             text: qsTr("Close this pane")
             onClicked: bar.closeRequested()

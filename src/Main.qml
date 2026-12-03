@@ -167,7 +167,7 @@ ApplicationWindow {
         Keys.onEscapePressed: chooser.cancel()
 
         // The bar across the top; the panes' path bars draw over it.
-        readonly property int barHeight: Math.round(60 * theme.textScale)
+        readonly property int barHeight: Math.round(34 * theme.textScale)
         Rectangle {
             width: parent.width
             height: parent.barHeight

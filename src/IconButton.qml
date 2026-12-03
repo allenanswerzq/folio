@@ -8,6 +8,7 @@ AbstractButton {
 
     property string glyph
     property bool active: false
+    property real glyphSize: 18
 
     implicitWidth: Math.round(36 * theme.textScale)
     implicitHeight: Math.round(36 * theme.textScale)
@@ -32,6 +33,7 @@ AbstractButton {
         Glyph {
             anchors.centerIn: parent
             name: button.glyph
+            size: button.glyphSize
             color: !button.enabled ? Qt.alpha(theme.foreground, 0.35)
                  : button.active ? theme.brightForeground : theme.foreground
         }
