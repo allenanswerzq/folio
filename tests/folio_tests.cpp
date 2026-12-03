@@ -10967,6 +10967,84 @@ private slots:
         QTRY_VERIFY(!closing);
     }
 
+    void tabsOpenSwitchAndCloseWithShortcuts()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkdir("sub"));
+        write(dir.filePath("sub/file.txt"), "hi");
+        write(dir.filePath("root.txt"), "root");
+
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.filePath("theme"));
+        Places places(dir.path());
+        Thumbnails thumbnails(dir.filePath("cache"));
+        Plugins plugins(QStringLiteral("en"), {});
+        QQmlEngine engine;
+        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("plugin-icon", new PluginIconProvider);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("places", &places);
+        engine.rootContext()->setContextProperty("plugins", &plugins);
+        Windows windows(&engine, &plugins);
+        Backend *backend = windows.open(dir.path());
+        QVERIFY(backend);
+        QTRY_COMPARE(backend->folder()->count(), 2);
+        auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
+        QVERIFY(window);
+        window->setProperty("settled", true);
+        window->resize(900, 500);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowFocused(window));
+
+        QCOMPARE(window->property("tabCount").toInt(), 1);
+        QCOMPARE(window->property("currentTab").toInt(), 0);
+
+        // Ctrl+T opens a second tab in the same folder and activates it.
+        QTest::keyClick(window, Qt::Key_T, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("tabCount").toInt(), 2);
+        QCOMPARE(window->property("currentTab").toInt(), 1);
+        auto *tab2 = window->property("activePane").value<QQuickItem *>();
+        QVERIFY(tab2);
+        auto *tab2Backend = tab2->property("paneBackend").value<Backend *>();
+        QVERIFY(tab2Backend);
+        QTRY_COMPARE(tab2Backend->folder()->count(), 2);
+
+        // Navigate tab 2 into sub/; tab 1 stays at the root.
+        tab2Backend->navigate(dir.filePath("sub"));
+        QTRY_COMPARE(tab2Backend->path(), dir.filePath("sub"));
+        QCOMPARE(backend->path(), dir.path());
+        QCOMPARE(windows.latest(), tab2Backend);
+
+        // Alt+1 switches back to tab 1, Alt+2 switches to tab 2.
+        QTest::keyClick(window, Qt::Key_1, Qt::AltModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QCOMPARE(windows.latest(), backend);
+        QTest::keyClick(window, Qt::Key_2, Qt::AltModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 1);
+
+        // gt / gT cycle tabs like Vim.
+        QTest::keyClick(window, Qt::Key_G);
+        QTest::keyClick(window, Qt::Key_T);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_G);
+        QTest::keyClick(window, Qt::Key_T, Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 1);
+
+        // Closing tab 0 (initial leftPane) keeps tab 2 working as the remaining tab.
+        QTest::keyClick(window, Qt::Key_1, Qt::AltModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("tabCount").toInt(), 1);
+        QCOMPARE(window->property("currentTab").toInt(), 0);
+        QCOMPARE(windows.latest(), tab2Backend);
+
+        QPointer<QQuickWindow> closing = window;
+        window->close();
+        QTRY_VERIFY(!closing);
+    }
+
 private:
     // Packs `items`, from `folder`, into `archive`, its kind from its name.
     static void pack(const QString &archive, const QString &folder, const QStringList &items)

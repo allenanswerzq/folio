@@ -227,6 +227,8 @@ FocusScope {
     Shortcut { sequence: "G"; enabled: pane.keys; onActivated: { if (pane.pendingKey === "g") { pane.clearChord(); if (view.item && view.item.jumpFirst) view.item.jumpFirst() } else { pane.startChord("g") } } }
     Shortcut { sequence: "Shift+G"; enabled: pane.keys; onActivated: { pane.clearChord(); if (view.item && view.item.jumpLast) view.item.jumpLast() } }
     Shortcut { sequence: "H"; enabled: pane.keys && pane.pendingKey === "g"; onActivated: { pane.clearChord(); backend.navigate(places.home) } }
+    Shortcut { sequence: "T"; enabled: pane.keys && pane.pendingKey === "g" && !chooser; onActivated: { pane.clearChord(); if (pane.host && pane.host.nextTab) pane.host.nextTab() } }
+    Shortcut { sequence: "Shift+T"; enabled: pane.keys && pane.pendingKey === "g" && !chooser; onActivated: { pane.clearChord(); if (pane.host && pane.host.prevTab) pane.host.prevTab() } }
     Shortcut { sequence: "Shift+H"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.back() } }
     Shortcut { sequence: "Shift+L"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.forward() } }
     Shortcut { sequence: "-"; enabled: pane.keys; onActivated: { pane.clearChord(); backend.goUp() } }
@@ -612,7 +614,9 @@ FocusScope {
         // On the rightmost pane's bar. A file chooser is a dialog, not the
         // place to learn Files' keys.
         showsHelp: !chooser && !!pane.host && (pane.closable || !pane.host.split)
+        showsNewTab: !chooser && !pane.closable && !!pane.host && pane.host.tabCount === 1
         onHelpRequested: if (pane.host) pane.host.helpVisible = !pane.host.helpVisible
+        onNewTabRequested: if (pane.host && pane.host.openTab) pane.host.openTab(backend.path)
     }
 
     // With two panes, a line along the top marks the one keys go to.

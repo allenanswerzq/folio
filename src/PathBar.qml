@@ -17,10 +17,13 @@ Rectangle {
     // The window's last bar has a quiet ? before its buttons, for finding the
     // shortcuts without knowing the key that shows them.
     property bool showsHelp: false
+    // In single-tab mode, offer a compact + button to open a second tab.
+    property bool showsNewTab: false
     // Active Vim chord prefix (d, y, g) or visual selection state.
     property string pendingKey: ""
     property bool visualMode: false
     signal helpRequested()
+    signal newTabRequested()
     signal cycleView()
     signal editDone()
 
@@ -311,6 +314,15 @@ Rectangle {
                 }
             }
             background: null
+        }
+        IconButton {
+            visible: bar.showsNewTab
+            implicitWidth: bar.buttonSize
+            implicitHeight: bar.buttonSize
+            glyphSize: bar.buttonGlyph
+            glyph: "plus"
+            text: qsTr("New tab")
+            onClicked: bar.newTabRequested()
         }
         // In a file chooser, the app's filters when it gives a choice of
         // them: a menu under the button, which names the one in use on

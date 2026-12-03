@@ -218,6 +218,15 @@ Item {
         onTapped: row.clicked(tap.point.modifiers)
         onDoubleTapped: row.activated()
     }
+    TapHandler {
+        acceptedButtons: Qt.MiddleButton
+        enabled: row.isDir && !chooser
+        onTapped: {
+            const w = ApplicationWindow.window
+            if (w && w.openTab)
+                w.openTab(row.path)
+        }
+    }
 
     // Like the tiles: dragged, a row is a file for the sidebar or another app.
     Drag.dragType: Drag.Automatic

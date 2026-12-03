@@ -57,7 +57,7 @@ Backend *Windows::open(const QString &folder, const QString &select, QObject *ch
     }
     if (!parentWindow.isEmpty())
         ForeignParent::attach(window, parentWindow);
-    m_windows.prepend({main, {}});
+    m_windows.prepend({main, {}, {}});
 
     // Whichever window was used last answers "Show in folder".
     connect(window, &QQuickWindow::activeChanged, this, [this, window] {
@@ -77,7 +77,16 @@ Backend *Windows::open(const QString &folder, const QString &select, QObject *ch
 }
 
 Backend *Windows::latest() const {
-    return m_windows.isEmpty() ? nullptr : m_windows.first().main.backend;
+    if (m_windows.isEmpty())
+        return nullptr;
+    const Window &w = m_windows.first();
+    if (w.main.item) {
+        if (QObject *active = w.main.item->property("activePane").value<QObject *>()) {
+            if (auto *backend = active->property("paneBackend").value<Backend *>())
+                return backend;
+        }
+    }
+    return w.main.backend;
 }
 
 void Windows::close(QObject *window) {
@@ -85,9 +94,11 @@ void Windows::close(QObject *window) {
         if (m_windows[i].main.item != window)
             continue;
         Window w = m_windows.takeAt(i);
-        // The right pane goes before the window holding it. Releasing a
-        // backend also closes its preview, if one is open.
+        // Extra panes (split and tabs) go before the window holding them.
+        // Releasing a backend also closes its preview, if one is open.
         release(w.split);
+        for (Pane &tab : w.tabs)
+            release(tab);
         release(w.main);
         return;
     }
@@ -120,6 +131,33 @@ QObject *Windows::openSplit(QObject *window, const QString &folder) {
 void Windows::closeSplit(QObject *window) {
     if (Window *w = find(window))
         release(w->split);
+}
+
+QObject *Windows::openTab(QObject *window, const QString &folder) {
+    Window *w = find(window);
+    if (!w)
+        return nullptr;
+    Pane tab = makePane(m_pane, w->main.context);
+    if (!tab.item)
+        return nullptr;
+    tab.backend->setChoosing(w->main.backend->choosing());
+    QQmlEngine::setObjectOwnership(tab.item, QQmlEngine::CppOwnership);
+    tab.backend->navigate(folder);
+    w->tabs.append(tab);
+    return tab.item;
+}
+
+void Windows::closeTab(QObject *window, QObject *pane) {
+    Window *w = find(window);
+    if (!w || !pane)
+        return;
+    for (int i = 0; i < w->tabs.size(); ++i) {
+        if (w->tabs[i].item != pane)
+            continue;
+        Pane tab = w->tabs.takeAt(i);
+        release(tab);
+        return;
+    }
 }
 
 void Windows::release(Pane &pane) {

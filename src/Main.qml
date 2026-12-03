@@ -73,6 +73,12 @@ ApplicationWindow {
 
     // The pane keys, the sidebar and the details go to.
     property var activePane: leftPane
+    // Tabs on the left side of the window. The initial tab is `leftPane`;
+    // Ctrl+T opens additional FolderPanes hosted inside `tabHost`.
+    property var tabs: [leftPane]
+    property int currentTab: 0
+    readonly property int tabCount: tabs.length
+    readonly property var currentPane: tabs.length > 0 ? tabs[Math.max(0, Math.min(currentTab, tabs.length - 1))] : leftPane
     // The right pane while the window is split.
     property var rightPane: null
     readonly property bool split: rightPane !== null
@@ -90,6 +96,69 @@ ApplicationWindow {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
         property alias sidebarShown: win.sidebarShown
+    }
+
+    // Ctrl+T: open a new tab starting at `folder` (defaults to the active
+    // pane's folder) and switch to it.
+    function openTab(folder) {
+        if (chooser)
+            return null
+        const target = folder && folder.length > 0 ? folder : activePane.paneBackend.path
+        const pane = windows.openTab(win, target)
+        if (!pane)
+            return null
+        pane.parent = tabHost
+        pane.anchors.fill = tabHost
+        pane.barLeft = Qt.binding(() => sidebar.visible ? sidebar.width + 1 : 0)
+        pane.visible = Qt.binding(() => win.currentPane === pane)
+        pane.enabled = Qt.binding(() => pane.visible)
+        pane.viewMode = activePane.viewMode
+        pane.zoom = activePane.zoom
+        tabs = tabs.concat([pane])
+        selectTab(tabs.length - 1)
+        return pane
+    }
+    function selectTab(index) {
+        if (index < 0 || index >= tabs.length)
+            return
+        currentTab = index
+        const pane = tabs[currentTab]
+        activePane = pane
+        pane.focusView()
+    }
+    function nextTab() {
+        if (tabs.length > 1)
+            selectTab((currentTab + 1) % tabs.length)
+    }
+    function prevTab() {
+        if (tabs.length > 1)
+            selectTab((currentTab - 1 + tabs.length) % tabs.length)
+    }
+    function closeTab(index) {
+        if (tabs.length <= 1 || index < 0 || index >= tabs.length)
+            return
+        const closing = tabs[index]
+        const nextTabs = tabs.slice(0, index).concat(tabs.slice(index + 1))
+        const wasActive = activePane === closing
+        let nextIndex = currentTab
+        if (index < currentTab)
+            nextIndex = currentTab - 1
+        else if (index === currentTab)
+            nextIndex = Math.min(index, nextTabs.length - 1)
+        currentTab = nextIndex
+        tabs = nextTabs
+        if (wasActive)
+            activePane = tabs[currentTab]
+        if (closing === leftPane) {
+            if (closing.paneBackend.previewing)
+                closing.paneBackend.togglePreview("")
+            closing.visible = false
+            closing.enabled = false
+        } else {
+            windows.closeTab(win, closing)
+        }
+        if (activePane)
+            activePane.focusView()
     }
 
     // Ctrl+Alt+N: a second pane on the right, starting where the active
@@ -111,18 +180,30 @@ ApplicationWindow {
     function closeSplit() {
         if (!rightPane)
             return
-        activePane = leftPane
+        activePane = currentPane
         rightPane = null
         windows.closeSplit(win)
-        leftPane.focusView()
+        currentPane.focusView()
     }
 
     Shortcut { sequence: "?"; enabled: !win.typing || win.helpVisible; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Escape"; enabled: win.helpVisible; onActivated: win.helpVisible = false }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+T"; enabled: !chooser && !win.typing; onActivated: win.openTab(activePane.paneBackend.path) }
     Shortcut { sequence: "Ctrl+Alt+N"; enabled: !win.typing; onActivated: win.openSplit() }
-    Shortcut { sequence: "Ctrl+W"; enabled: win.split; onActivated: win.closeSplit() }
+    Shortcut { sequence: "Ctrl+W"; enabled: !win.typing && (win.split || win.tabCount > 1); onActivated: win.split ? win.closeSplit() : win.closeTab(win.currentTab) }
     Shortcut { sequence: "Ctrl+E"; enabled: !win.typing; onActivated: win.sidebarShown = !win.sidebarShown }
+    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.nextTab() }
+    Shortcut { sequences: ["Ctrl+Shift+Backtab", "Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.prevTab() }
+    Shortcut { sequence: "Alt+1"; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.selectTab(0) }
+    Shortcut { sequence: "Alt+2"; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.selectTab(1) }
+    Shortcut { sequence: "Alt+3"; enabled: !chooser && !win.typing && win.tabCount > 2; onActivated: win.selectTab(2) }
+    Shortcut { sequence: "Alt+4"; enabled: !chooser && !win.typing && win.tabCount > 3; onActivated: win.selectTab(3) }
+    Shortcut { sequence: "Alt+5"; enabled: !chooser && !win.typing && win.tabCount > 4; onActivated: win.selectTab(4) }
+    Shortcut { sequence: "Alt+6"; enabled: !chooser && !win.typing && win.tabCount > 5; onActivated: win.selectTab(5) }
+    Shortcut { sequence: "Alt+7"; enabled: !chooser && !win.typing && win.tabCount > 6; onActivated: win.selectTab(6) }
+    Shortcut { sequence: "Alt+8"; enabled: !chooser && !win.typing && win.tabCount > 7; onActivated: win.selectTab(7) }
+    Shortcut { sequence: "Alt+9"; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.selectTab(win.tabCount - 1) }
     // Tab moves the keyboard: sidebar, left pane and its details column
     // (while there's an app to pick there), right pane and its details, and
     // around. Shift+Tab goes back.
@@ -135,7 +216,7 @@ ApplicationWindow {
         // keyboard.
         const stops = sidebar.visible ? [sidebar] : []
         const details = []
-        for (const pane of split ? [leftPane, rightPane] : [leftPane]) {
+        for (const pane of split ? [currentPane, rightPane] : [currentPane]) {
             stops.push(pane)
             if (pane.details && pane.details.takesKeyboard) {
                 stops.push(pane.details)
@@ -166,9 +247,22 @@ ApplicationWindow {
         Keys.enabled: !!chooser
         Keys.onEscapePressed: chooser.cancel()
 
+        // Compact tmux-style tab bar across the top once a second tab opens.
+        readonly property int tabBarHeight: !chooser && win.tabCount > 1 ? tabBar.implicitHeight : 0
         // The bar across the top; the panes' path bars draw over it.
         readonly property int barHeight: Math.round(34 * theme.textScale)
+        FolioTabBar {
+            id: tabBar
+            visible: !chooser && win.tabCount > 1
+            width: parent.width
+            tabs: win.tabs
+            currentIndex: win.currentTab
+            onTabSelected: (index) => win.selectTab(index)
+            onTabCloseRequested: (index) => win.closeTab(index)
+            onNewTabRequested: win.openTab(win.activePane.paneBackend.path)
+        }
         Rectangle {
+            y: parent.tabBarHeight
             width: parent.width
             height: parent.barHeight
             color: theme.background
@@ -177,6 +271,7 @@ ApplicationWindow {
 
         RowLayout {
             anchors.fill: parent
+            anchors.topMargin: parent.tabBarHeight
             anchors.bottomMargin: chooserBar.item ? chooserBar.item.barHeight : 0
             spacing: 0
 
@@ -196,12 +291,19 @@ ApplicationWindow {
             }
             Rectangle { visible: sidebar.visible; Layout.topMargin: parent.parent.barHeight; Layout.fillHeight: true; implicitWidth: 1; color: Qt.alpha(theme.foreground, 0.12) }
 
-            FolderPane {
-                id: leftPane
-                barLeft: sidebar.visible ? sidebar.width + 1 : 0
+            Item {
+                id: tabHost
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                focus: true
+
+                FolderPane {
+                    id: leftPane
+                    anchors.fill: parent
+                    visible: win.currentPane === leftPane
+                    enabled: visible
+                    barLeft: sidebar.visible ? sidebar.width + 1 : 0
+                    focus: true
+                }
             }
 
             // openSplit() puts the right pane of a split here. Between the
