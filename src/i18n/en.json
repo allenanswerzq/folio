@@ -233,6 +233,7 @@
   "Merging adds what's in this folder to the one there. What has the same name inside is replaced, and the replaced items go to the trash.": "Merging adds what's in this folder to the one there. What has the same name inside is replaced, and the replaced items go to the trash.",
   "Modified": "Modified",
   "Mount": "Mount",
+  "Move bar to top or bottom": "Move bar to top or bottom",
   "Move the selection": "Move the selection",
   "Move to the trash": "Move to the trash",
   "Moved only part of %1: %2": "Moved only part of %1: %2",

@@ -69,7 +69,18 @@ ApplicationWindow {
     // Hidden by default for the folders' room; Ctrl+E shows or hides it and
     // remembers the choice between launches.
     property bool sidebarShown: false
+    // Path bar (and tab strip) sit at the bottom by default for a minimal
+    // tmux/Vim feel; set barAtBottom=false in folio.conf or press Ctrl+Shift+B
+    // to move them back to the top.
+    property bool barAtBottom: true
     onSidebarShownChanged: if (!sidebarShown && sidebar.activeFocus && activePane) activePane.focusView()
+    function toggleSidebar() {
+        sidebarShown = !sidebarShown
+        if (sidebarShown)
+            Qt.callLater(() => sidebar.focusSidebar())
+        else if (activePane)
+            activePane.focusView()
+    }
 
     // The pane keys, the sidebar and the details go to.
     property var activePane: leftPane
@@ -96,6 +107,7 @@ ApplicationWindow {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
         property alias sidebarShown: win.sidebarShown
+        property alias barAtBottom: win.barAtBottom
     }
 
     // Ctrl+T: open a new tab starting at `folder` (defaults to the active
@@ -192,9 +204,10 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+T"; enabled: !chooser && !win.typing; onActivated: win.openTab(activePane.paneBackend.path) }
     Shortcut { sequence: "Ctrl+Alt+N"; enabled: !win.typing; onActivated: win.openSplit() }
     Shortcut { sequence: "Ctrl+W"; enabled: !win.typing && (win.split || win.tabCount > 1); onActivated: win.split ? win.closeSplit() : win.closeTab(win.currentTab) }
-    Shortcut { sequence: "Ctrl+E"; enabled: !win.typing; onActivated: win.sidebarShown = !win.sidebarShown }
-    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.nextTab() }
-    Shortcut { sequences: ["Ctrl+Shift+Backtab", "Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.prevTab() }
+    Shortcut { sequence: "Ctrl+E"; enabled: !win.typing; onActivated: win.toggleSidebar() }
+    Shortcut { sequence: "Ctrl+Shift+B"; enabled: !win.typing; onActivated: win.barAtBottom = !win.barAtBottom }
+    Shortcut { sequences: ["Ctrl+]", "Ctrl+Tab", "Ctrl+PgDown"]; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.nextTab() }
+    Shortcut { sequences: ["Ctrl+[", "Ctrl+Shift+Backtab", "Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.prevTab() }
     Shortcut { sequence: "Alt+1"; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.selectTab(0) }
     Shortcut { sequence: "Alt+2"; enabled: !chooser && !win.typing && win.tabCount > 1; onActivated: win.selectTab(1) }
     Shortcut { sequence: "Alt+3"; enabled: !chooser && !win.typing && win.tabCount > 2; onActivated: win.selectTab(2) }
@@ -249,11 +262,16 @@ ApplicationWindow {
 
         // Compact tmux-style tab bar across the top once a second tab opens.
         readonly property int tabBarHeight: !chooser && win.tabCount > 1 ? tabBar.implicitHeight : 0
-        // The bar across the top; the panes' path bars draw over it.
-        readonly property int barHeight: Math.round(34 * theme.textScale)
+        // Compact path bar; panes' PathBars draw over it (bottom or top).
+        readonly property int barHeight: Math.round(26 * theme.textScale)
+        readonly property int chooserHeight: chooserBar.item ? chooserBar.item.barHeight : 0
         FolioTabBar {
             id: tabBar
+            z: 1
             visible: !chooser && win.tabCount > 1
+            atBottom: win.barAtBottom
+            height: implicitHeight
+            y: win.barAtBottom ? parent.height - parent.chooserHeight - height : 0
             width: parent.width
             tabs: win.tabs
             currentIndex: win.currentTab
@@ -262,21 +280,27 @@ ApplicationWindow {
             onNewTabRequested: win.openTab(win.activePane.paneBackend.path)
         }
         Rectangle {
-            y: parent.tabBarHeight
+            y: win.barAtBottom ? parent.height - parent.chooserHeight - parent.tabBarHeight - height : parent.tabBarHeight
             width: parent.width
             height: parent.barHeight
             color: theme.background
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.alpha(theme.foreground, 0.12) }
+            Rectangle {
+                y: win.barAtBottom ? 0 : parent.height - 1
+                width: parent.width
+                height: 1
+                color: Qt.alpha(theme.foreground, 0.12)
+            }
         }
 
         RowLayout {
             anchors.fill: parent
-            anchors.topMargin: parent.tabBarHeight
-            anchors.bottomMargin: chooserBar.item ? chooserBar.item.barHeight : 0
+            anchors.topMargin: win.barAtBottom ? 0 : parent.tabBarHeight
+            anchors.bottomMargin: win.barAtBottom ? parent.chooserHeight + parent.tabBarHeight : parent.chooserHeight
             spacing: 0
 
             Sidebar {
                 id: sidebar
+                objectName: "sidebar"
                 visible: win.sidebarShown
                 target: win.activePane ? win.activePane.paneBackend : backend
                 onFinished: win.activePane.focusView()
@@ -285,11 +309,19 @@ ApplicationWindow {
                 onDeleteRequested: (path) => win.activePane.confirmDelete([path])
                 onTrashRequested: (path) => win.activePane.paneFileOps.trash([path])
                 onFormatRequested: (disk) => win.activePane.formatDrive(disk)
-                Layout.topMargin: parent.parent.barHeight
+                Layout.topMargin: win.barAtBottom ? 0 : parent.parent.barHeight
+                Layout.bottomMargin: win.barAtBottom ? parent.parent.barHeight : 0
                 Layout.preferredWidth: Math.round(190 * theme.textScale)
                 Layout.fillHeight: true
             }
-            Rectangle { visible: sidebar.visible; Layout.topMargin: parent.parent.barHeight; Layout.fillHeight: true; implicitWidth: 1; color: Qt.alpha(theme.foreground, 0.12) }
+            Rectangle {
+                visible: sidebar.visible
+                Layout.topMargin: win.barAtBottom ? 0 : parent.parent.barHeight
+                Layout.bottomMargin: win.barAtBottom ? parent.parent.barHeight : 0
+                Layout.fillHeight: true
+                implicitWidth: 1
+                color: Qt.alpha(theme.foreground, 0.12)
+            }
 
             Item {
                 id: tabHost

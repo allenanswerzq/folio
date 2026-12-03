@@ -10,24 +10,25 @@ Rectangle {
 
     property var tabs: []
     property int currentIndex: 0
+    property bool atBottom: false
     signal tabSelected(int index)
     signal tabCloseRequested(int index)
     signal newTabRequested()
 
     color: Qt.tint(theme.background, Qt.alpha(theme.foreground, theme.light ? 0.025 : 0.035))
-    implicitHeight: Math.round(26 * theme.textScale)
+    implicitHeight: Math.round(24 * theme.textScale)
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 12
-        anchors.rightMargin: 10
+        anchors.rightMargin: 8
         spacing: 6
 
         // Tmux-style session badge on the left.
         Rectangle {
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: badgeRow.implicitWidth + 10
-            implicitHeight: Math.round(18 * theme.textScale)
+            implicitHeight: Math.round(16 * theme.textScale)
             radius: Math.min(3, theme.radius)
             color: theme.accent
             Row {
@@ -95,22 +96,20 @@ Rectangle {
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.topMargin: 3
-                            anchors.bottomMargin: 3
+                            anchors.topMargin: 2
+                            anchors.bottomMargin: 2
                             radius: Math.min(4, theme.radius)
                             color: tab.active ? Qt.alpha(theme.accent, 0.14)
                                  : tabHover.hovered ? Qt.alpha(theme.foreground, 0.06)
                                  : "transparent"
                         }
 
-                        // Crisp bottom accent rule on the active tab.
+                        // Crisp accent rule along the outer edge of the active tab.
                         Rectangle {
                             visible: tab.active
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 6
-                            anchors.bottom: parent.bottom
+                            x: 6
+                            y: tabBar.atBottom ? 0 : parent.height - height
+                            width: parent.width - 12
                             height: 2
                             radius: 1
                             color: theme.accent
@@ -149,7 +148,7 @@ Rectangle {
                                 elide: Text.ElideMiddle
                                 color: tab.active ? theme.accent
                                      : tabHover.hovered ? theme.foreground : theme.secondaryForeground
-                                size: 12
+                                size: 11
                                 font.weight: tab.active ? Font.DemiBold : Font.Normal
                             }
                             AbstractButton {
@@ -183,9 +182,9 @@ Rectangle {
         }
 
         IconButton {
-            implicitWidth: Math.round(22 * theme.textScale)
-            implicitHeight: Math.round(22 * theme.textScale)
-            glyphSize: 13
+            implicitWidth: Math.round(20 * theme.textScale)
+            implicitHeight: Math.round(20 * theme.textScale)
+            glyphSize: 12
             glyph: "plus"
             text: qsTr("New tab")
             onClicked: tabBar.newTabRequested()
@@ -193,7 +192,7 @@ Rectangle {
     }
 
     Rectangle {
-        anchors.bottom: parent.bottom
+        y: tabBar.atBottom ? 0 : parent.height - 1
         width: parent.width
         height: 1
         color: Qt.alpha(theme.foreground, 0.12)

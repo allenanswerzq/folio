@@ -94,12 +94,13 @@ Rectangle {
             [qsTr("Next or previous sort order"), [["S"], ["Shift", "S"]]],
             [qsTr("Show hidden files"), [["."], ["Ctrl", "H"]]],
             [qsTr("Hide or show the sidebar"), [["Ctrl", "E"]]],
+            [qsTr("Move bar to top or bottom"), [["Ctrl", "Shift", "B"]]],
             [qsTr("Reload"), [["R"], ["F5"]]]
         ]},
         { title: qsTr("Window"), shortcuts: [
             [qsTr("New window"), [["Ctrl", "N"]]],
             [qsTr("New tab"), [["Ctrl", "T"]]],
-            [qsTr("Next / previous tab"), [["g", "t"], ["g", "T"]]],
+            [qsTr("Next / previous tab"), [["Ctrl", "[ ]"], ["g", "t"], ["g", "T"]]],
             [qsTr("Switch to tab 1–9"), [["Alt", "1–9"]]],
             [qsTr("Split into two panes"), [["Ctrl", "Alt", "N"]]],
             [qsTr("Close tab or right pane"), [["Ctrl", "W"]]],

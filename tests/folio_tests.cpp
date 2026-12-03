@@ -10846,14 +10846,40 @@ private slots:
 
         // Hidden by default so folders get the full window width.
         QCOMPARE(window->property("sidebarShown").toBool(), false);
+        // Bar sits at the bottom by default and toggles to the top with Ctrl+Shift+B.
+        QCOMPARE(window->property("barAtBottom").toBool(), true);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("barAtBottom").toBool(), false);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("barAtBottom").toBool(), true);
 
-        // Ctrl+E shows the sidebar and lets Tab focus it.
+        // Ctrl+E shows the sidebar and moves keyboard focus there so
+        // Up/Down and j/k navigate places immediately.
         QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
         QTRY_COMPARE(window->property("sidebarShown").toBool(), true);
+        auto *sidebar = window->findChild<QQuickItem *>("sidebar");
+        QVERIFY(sidebar);
+        QTRY_VERIFY(sidebar->hasActiveFocus());
+        const int startCursor = sidebar->property("cursor").toInt();
+        const int rowCount = sidebar->property("rows").toList().size();
+        QVERIFY(rowCount >= 2);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), qMin(rowCount - 1, startCursor + 1));
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), startCursor);
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), qMin(rowCount - 1, startCursor + 1));
+        QTest::keyClick(window, Qt::Key_K);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), startCursor);
+        QTest::keyClick(window, Qt::Key_G, Qt::ShiftModifier);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), rowCount - 1);
+        QTest::keyClick(window, Qt::Key_G);
+        QTRY_COMPARE(sidebar->property("cursor").toInt(), 0);
 
         // Ctrl+E hides it again and keeps keyboard focus with the pane.
         QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
         QTRY_COMPARE(window->property("sidebarShown").toBool(), false);
+        QTRY_VERIFY(!sidebar->hasActiveFocus());
         QPointer<QQuickWindow> closing = window;
         window->close();
         QTRY_VERIFY(!closing);
@@ -11030,6 +11056,12 @@ private slots:
         QTRY_COMPARE(window->property("currentTab").toInt(), 0);
         QTest::keyClick(window, Qt::Key_G);
         QTest::keyClick(window, Qt::Key_T, Qt::ShiftModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 1);
+
+        // Ctrl+] and Ctrl+[ cycle tabs forward and backward.
+        QTest::keyClick(window, Qt::Key_BracketRight, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("currentTab").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_BracketLeft, Qt::ControlModifier);
         QTRY_COMPARE(window->property("currentTab").toInt(), 1);
 
         // Closing tab 0 (initial leftPane) keeps tab 2 working as the remaining tab.

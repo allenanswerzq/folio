@@ -20,6 +20,7 @@ FocusScope {
     // How far this pane's path bar reaches left, over the sidebar, so the
     // first pane's path starts at the window's edge.
     property int barLeft: 0
+    readonly property bool barAtBottom: !!(host && host.barAtBottom)
     // The columns' details column, while it shows a file, for Tab to reach.
     readonly property var details: view.item && view.item.details ? view.item.details : null
 
@@ -463,9 +464,9 @@ FocusScope {
         anchors.fill: parent
         spacing: 0
 
-        // Room for the path bar, which is drawn on top so it can reach over
-        // the sidebar.
-        Item { Layout.fillWidth: true; implicitHeight: pathBar.implicitHeight }
+        // Room for the path bar when positioned at the top, drawn over so it
+        // can reach across the sidebar.
+        Item { visible: !pane.barAtBottom; Layout.fillWidth: true; implicitHeight: pathBar.implicitHeight }
         // Work that ends within a second, as most deletes and copies do,
         // never flashes the banner: what's under way shows once it has
         // taken a second. The timer starts when the work does, so progress
@@ -595,6 +596,9 @@ FocusScope {
                 }
             }
         }
+
+        // Room for the path bar when positioned at the bottom.
+        Item { visible: pane.barAtBottom; Layout.fillWidth: true; implicitHeight: pathBar.implicitHeight }
     }
 
     // Drawn over the window's top bar. It reaches back over the sidebar for
@@ -602,8 +606,12 @@ FocusScope {
     // the sidebar is on the right.
     PathBar {
         id: pathBar
+        z: 1
         x: LayoutMirroring.enabled ? 0 : -pane.barLeft
+        height: implicitHeight
+        y: pane.barAtBottom ? pane.height - height : 0
         width: pane.barLeft + pane.width
+        atBottom: pane.barAtBottom
         onEditDone: pane.focusView()
         viewMode: pane.viewMode
         closable: pane.closable
@@ -622,7 +630,8 @@ FocusScope {
     // With two panes, a line along the top marks the one keys go to.
     Rectangle {
         visible: !!pane.host && pane.host.split
-        y: pathBar.height - 1
+        z: 2
+        y: pane.barAtBottom ? pathBar.y : pathBar.height - 1
         width: parent.width
         height: 2
         color: pane.active ? theme.accent : "transparent"

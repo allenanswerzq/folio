@@ -14,6 +14,9 @@ Rectangle {
     // The right pane of a split has a close button (Ctrl+W).
     property bool closable: false
     signal closeRequested()
+    // Drawn along the bottom edge (with top border and upward-opening menus)
+    // when true, or along the top edge when false.
+    property bool atBottom: false
     // The window's last bar has a quiet ? before its buttons, for finding the
     // shortcuts without knowing the key that shows them.
     property bool showsHelp: false
@@ -47,7 +50,17 @@ Rectangle {
             pane.focusView()
         if (editing)
             stopEditing()
-        menu.popup(button, LayoutMirroring.enabled ? button.width - menu.width : 0, button.height + 4)
+        let menuHeight = menu.implicitHeight > 0 ? menu.implicitHeight : menu.height
+        if (menuHeight <= 0) {
+            menuHeight = menu.topPadding + menu.bottomPadding
+            for (let i = 0; i < menu.count; ++i) {
+                const entry = menu.itemAt(i)
+                if (entry && entry.visible)
+                    menuHeight += entry.implicitHeight > 0 ? entry.implicitHeight : 32
+            }
+        }
+        const y = atBottom ? -menuHeight - 4 : button.height + 4
+        menu.popup(button, LayoutMirroring.enabled ? button.width - menu.width : 0, y)
     }
 
     // /: search this folder and every folder below it, as you type. The
@@ -90,32 +103,32 @@ Rectangle {
         function onQueryChanged() { if (backend.folder.query === "" && !searchField.activeFocus) searchField.text = "" }
     }
 
-    // Transparent: the window draws one bar across the whole top, so the
+    // Transparent: the window draws one bar across the whole edge, so the
     // path bars of one or two panes read as part of it.
     color: "transparent"
-    implicitHeight: Math.round(34 * theme.textScale)
-    readonly property int buttonSize: Math.round(26 * theme.textScale)
-    readonly property real buttonGlyph: 15
+    implicitHeight: Math.round(26 * theme.textScale)
+    readonly property int buttonSize: Math.round(20 * theme.textScale)
+    readonly property real buttonGlyph: 13
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 12
         // A file chooser's buttons sit as close to the window's edges as
         // the bar's own sit to the top.
-        anchors.rightMargin: chooser ? 8 : 10
+        anchors.rightMargin: chooser ? 8 : 8
         spacing: 2
 
 
         PlainField {
             id: pathField
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.round(24 * theme.textScale)
+            Layout.preferredHeight: Math.round(20 * theme.textScale)
             visible: bar.editing
-            font.pixelSize: Math.round(13 * theme.textScale)
-            leftPadding: 8
-            rightPadding: 8
-            topPadding: 2
-            bottomPadding: 2
+            font.pixelSize: Math.round(12 * theme.textScale)
+            leftPadding: 7
+            rightPadding: 7
+            topPadding: 1
+            bottomPadding: 1
             placeholderText: qsTr("A folder, or a server's address like sftp://host/")
             onAccepted: {
                 if (backend.goTyped(text))
@@ -132,11 +145,11 @@ Rectangle {
         PlainField {
             id: searchField
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.round(24 * theme.textScale)
+            Layout.preferredHeight: Math.round(20 * theme.textScale)
             visible: bar.searching && !bar.editing
-            font.pixelSize: Math.round(13 * theme.textScale)
-            topPadding: 2
-            bottomPadding: 2
+            font.pixelSize: Math.round(12 * theme.textScale)
+            topPadding: 1
+            bottomPadding: 1
             // Room at the end for where it searches; padding isn't mirrored.
             leftPadding: LayoutMirroring.enabled ? scope.implicitWidth + 18 + searchingSpinner.room : 8
             rightPadding: LayoutMirroring.enabled ? 8 : scope.implicitWidth + 18 + searchingSpinner.room
@@ -204,7 +217,7 @@ Rectangle {
                 // right edge by hand when mirrored.
                 x: LayoutMirroring.enabled ? parent.width - width : 0
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
+                spacing: 5
 
                 Repeater {
                     // Recents, Trash and plugins' views are named in C++, which
@@ -221,13 +234,13 @@ Rectangle {
                             visible: crumb.index > 0 && !(crumb.index === 1 && backend.crumbs[0].name === "/")
                             text: "/"
                             color: Qt.alpha(theme.foreground, 0.35)
-                            size: 13
+                            size: 12
                         }
                         FolioText {
                             text: crumb.modelData.name
                             textFormat: Text.PlainText
                             color: crumb.last ? theme.brightForeground : crumbMouse.containsMouse ? theme.foreground : theme.secondaryForeground
-                            size: 13
+                            size: 12
                             font.weight: crumb.last ? Font.DemiBold : Font.Normal
                             MouseArea {
                                 id: crumbMouse
@@ -248,7 +261,7 @@ Rectangle {
         Rectangle {
             visible: bar.visualMode
             implicitWidth: visualLabel.implicitWidth + 10
-            implicitHeight: Math.round(18 * theme.textScale)
+            implicitHeight: Math.round(16 * theme.textScale)
             radius: Math.min(3, theme.radius)
             color: Qt.alpha(theme.accent, 0.16)
             border.width: 1
@@ -265,8 +278,8 @@ Rectangle {
         }
         Rectangle {
             visible: bar.pendingKey.length > 0
-            implicitWidth: Math.max(Math.round(20 * theme.textScale), chordLabel.implicitWidth + 8)
-            implicitHeight: Math.round(18 * theme.textScale)
+            implicitWidth: Math.max(Math.round(18 * theme.textScale), chordLabel.implicitWidth + 8)
+            implicitHeight: Math.round(16 * theme.textScale)
             radius: Math.min(3, theme.radius)
             color: Qt.alpha(theme.foreground, 0.08)
             border.width: 1
@@ -299,8 +312,8 @@ Rectangle {
             contentItem: Item {
                 Rectangle {
                     anchors.centerIn: parent
-                    width: Math.round(18 * theme.textScale)
-                    height: Math.round(18 * theme.textScale)
+                    width: Math.round(16 * theme.textScale)
+                    height: Math.round(16 * theme.textScale)
                     radius: width / 2
                     color: "transparent"
                     border.width: 1
@@ -308,7 +321,7 @@ Rectangle {
                     FolioText {
                         anchors.centerIn: parent
                         text: "?"
-                        size: 11
+                        size: 10
                         color: help.hovered ? theme.foreground : Qt.alpha(theme.secondaryForeground, 0.6)
                     }
                 }
@@ -417,5 +430,10 @@ Rectangle {
         }
     }
 
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.alpha(theme.foreground, 0.12) }
+    Rectangle {
+        y: bar.atBottom ? 0 : parent.height - 1
+        width: parent.width
+        height: 1
+        color: Qt.alpha(theme.foreground, 0.12)
+    }
 }

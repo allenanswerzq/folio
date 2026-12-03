@@ -125,6 +125,19 @@ Rectangle {
             event.accepted = true
             return
         }
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+        const altMeta = (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) !== 0
+        if (ctrl && !altMeta) {
+            if (event.key === Qt.Key_D) {
+                cursor = Math.min(rows.length - 1, cursor + 5)
+                event.accepted = true
+                return
+            } else if (event.key === Qt.Key_U) {
+                cursor = Math.max(0, cursor - 5)
+                event.accepted = true
+                return
+            }
+        }
         const plainOrShift = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
         const shift = (event.modifiers & Qt.ShiftModifier) !== 0
         if (!plainOrShift)
@@ -135,8 +148,8 @@ Rectangle {
         } else if (event.key === Qt.Key_K) {
             cursor = Math.max(0, cursor - 1)
             event.accepted = true
-        } else if (!shift && event.key === Qt.Key_L) {
-            if (!LayoutMirroring.enabled)
+        } else if (!shift && (event.key === Qt.Key_L || event.key === Qt.Key_O || event.key === Qt.Key_Space)) {
+            if (!LayoutMirroring.enabled || event.key !== Qt.Key_L)
                 activate(cursor)
             event.accepted = true
         } else if (!shift && event.key === Qt.Key_H) {
@@ -147,6 +160,15 @@ Rectangle {
             event.accepted = true
         } else if (event.key === Qt.Key_G) {
             cursor = shift ? Math.max(0, rows.length - 1) : 0
+            event.accepted = true
+        } else if (event.key === Qt.Key_Home) {
+            cursor = 0
+            event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+            cursor = Math.max(0, rows.length - 1)
+            event.accepted = true
+        } else if (!shift && event.key === Qt.Key_R && keyedPlace) {
+            sidebar.renameRequested(keyedPlace.modelData.path)
             event.accepted = true
         }
     }
@@ -259,6 +281,7 @@ Rectangle {
         background: Rectangle {
             radius: Math.min(4, theme.radius)
             color: row.active || row.dropHover ? Qt.alpha(theme.accent, 0.16)
+                 : row.keyed ? Qt.alpha(theme.accent, 0.10)
                  : row.hovered && row.enabled ? Qt.alpha(theme.foreground, 0.06) : "transparent"
             border.width: row.dropHover ? 2 : row.keyed ? 1 : 0
             border.color: theme.accent
@@ -336,6 +359,9 @@ Rectangle {
         contentHeight: column.implicitHeight + 12
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        TapHandler {
+            onTapped: sidebar.forceActiveFocus()
+        }
 
         ColumnLayout {
             id: column
