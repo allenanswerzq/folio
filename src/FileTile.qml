@@ -181,7 +181,7 @@ Item {
         }
         TapHandler {
             acceptedButtons: Qt.MiddleButton
-            enabled: tile.isDir && !chooser
+            enabled: tile.isDir && (typeof chooser === "undefined" || !chooser)
             onTapped: {
                 const w = ApplicationWindow.window
                 if (w && w.openTab)

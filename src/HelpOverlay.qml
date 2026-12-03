@@ -54,13 +54,13 @@ Rectangle {
     property var groups: [
         { title: qsTr("Moving around"), shortcuts: [
             [qsTr("Move the selection"), [["h", "j", "k", "l"], ["←", "↑", "→", "↓"]]],
-            [qsTr("Into a folder / back out"), mirrored ? [["h", "←"], ["l", "→"]] : [["l", "→"], ["h", "←"]]],
+            [qsTr("Into a folder / back out"), mirrored ? [["h"], ["l"]] : [["l"], ["h"]]],
             [qsTr("Top / bottom"), [["g", "g"], ["G"]]],
             [qsTr("Half-page up / down"), [["Ctrl", "U"], ["Ctrl", "D"]]],
             [qsTr("A screenful up or down"), [["Page Up"], ["Page Down"]]],
             [qsTr("Open"), [["o"], ["⏎"]]],
             [qsTr("Go to the parent folder"), [["-"], ["Backspace"]]],
-            [qsTr("Back / forward"), [["H"], ["L"], ["Alt", "←"], ["Alt", "→"]]],
+            [qsTr("Back / forward"), [["H"], ["L"], ["Alt", "←→"]]],
             [qsTr("Go home"), [["g", "h"], ["Alt", "Home"]]],
             [qsTr("Type a path or a server's address"), [["Ctrl", "L"]]],
             [qsTr("Search this folder and below"), [["/"]]],
@@ -69,13 +69,13 @@ Rectangle {
         ]},
         { title: qsTr("Selecting"), shortcuts: [
             [qsTr("Visual select"), [["v"]]],
-            [qsTr("Select a range"), [["Shift", "J", "K"], ["Shift", "~" + qsTr("click")], ["Shift", "↑↓"]]],
+            [qsTr("Select a range"), [["Shift", "J/K"], ["Shift", "↑↓"], ["Shift", "~" + qsTr("click")]]],
             [qsTr("Add or remove one"), [["Alt", "~" + qsTr("click")]]],
             [qsTr("Select with a rectangle"), [["~" + qsTr("drag on empty space")]]],
             [qsTr("Select everything"), [["Ctrl", "A"]]]
         ]},
         { title: qsTr("Files"), shortcuts: [
-            [qsTr("Copy, cut, paste"), [["y", "y"], ["x"], ["p"], ["Ctrl", "C"], ["Ctrl", "X"], ["Ctrl", "V"]]],
+            [qsTr("Copy, cut, paste"), [["y", "y"], ["x"], ["p"], ["Ctrl", "C/X/V"]]],
             [qsTr("Copy the path as text"), [["y", "p"], ["Ctrl", "Shift", "C"]]],
             [qsTr("Rename"), [["r"], ["F2"]]],
             [qsTr("Duplicate"), [["Ctrl", "Shift", "D"]]],
@@ -83,7 +83,7 @@ Rectangle {
             [qsTr("Preview the selected file"), [["Space"]]],
             [qsTr("Move to the trash"), [["d", "d"], ["Delete"]]],
             [qsTr("Delete permanently (asks first)"), [["D"], ["Shift", "Delete"]]],
-            [qsTr("Undo / redo"), [["u"], ["Ctrl", "R"], ["Ctrl", "Z"]]],
+            [qsTr("Undo / redo"), [["u"], ["Ctrl", "R"]]],
             [qsTr("Pin or unpin the folder"), [["P"], ["Ctrl", "P"]]],
             [qsTr("Everything else"), [["~" + qsTr("right-click")], ["Alt", "⏎"]]],
             [qsTr("Stop the work under way"), [["Escape"]]]
@@ -99,7 +99,7 @@ Rectangle {
         { title: qsTr("Window"), shortcuts: [
             [qsTr("New window"), [["Ctrl", "N"]]],
             [qsTr("New tab"), [["Ctrl", "T"]]],
-            [qsTr("Next / previous tab"), [["g", "t"], ["g", "T"], ["Ctrl", "Tab"]]],
+            [qsTr("Next / previous tab"), [["g", "t"], ["g", "T"]]],
             [qsTr("Switch to tab 1–9"), [["Alt", "1–9"]]],
             [qsTr("Split into two panes"), [["Ctrl", "Alt", "N"]]],
             [qsTr("Close tab or right pane"), [["Ctrl", "W"]]],
@@ -113,8 +113,8 @@ Rectangle {
     // to whichever is shortest, so they come out about as long. A column
     // narrows to fit a small window (the preview's can be 480 wide), its
     // descriptions eliding first, and what still doesn't fit scrolls.
-    readonly property int columnWidth: Math.min(400, Math.max(240, width - 64 - 56))
-    readonly property int columnGap: 48
+    readonly property int columnWidth: Math.min(440, Math.max(240, width - 64 - 56))
+    readonly property int columnGap: 40
     readonly property int columnCount: Math.max(1, Math.min(3, Math.floor((width - 64 - 56 + columnGap) / (columnWidth + columnGap))))
     readonly property var columns: {
         const columns = [], lengths = []

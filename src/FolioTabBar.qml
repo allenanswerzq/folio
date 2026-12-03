@@ -19,8 +19,8 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 8
+        anchors.leftMargin: 12
+        anchors.rightMargin: 10
         spacing: 6
 
         // Tmux-style session badge on the left.
@@ -132,7 +132,7 @@ Rectangle {
                             anchors.fill: parent
                             anchors.leftMargin: 8
                             anchors.rightMargin: 6
-                            spacing: 4
+                            spacing: 2
 
                             FolioText {
                                 text: (tab.index + 1) + ":"
@@ -143,6 +143,7 @@ Rectangle {
                             FolioText {
                                 Layout.fillWidth: true
                                 Layout.maximumWidth: Math.round(136 * theme.textScale)
+                                Layout.rightMargin: tab.showClose ? 2 : 0
                                 text: tab.label
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle

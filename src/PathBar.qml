@@ -99,7 +99,7 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
+        anchors.leftMargin: 12
         // A file chooser's buttons sit as close to the window's edges as
         // the bar's own sit to the top.
         anchors.rightMargin: chooser ? 8 : 10
