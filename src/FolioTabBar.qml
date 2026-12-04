@@ -2,34 +2,54 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Compact tmux-style numbered tab strip across the top of the window:
-// a left accent badge, numbered tabs (1:name  2:name ...), active tab
-// highlighted in bold accent, and a + button on the right.
+// Tmux-style numbered tab strip across the top of the window: matches the
+// terminal's border padding, seamless background, blue session badge, flat
+// numbered tabs (1:name 2:name ...), active sort indicator, and + button.
 Rectangle {
     id: tabBar
 
     property var tabs: []
     property int currentIndex: 0
+    property string sortMode: "name"
     signal tabSelected(int index)
     signal tabCloseRequested(int index)
     signal newTabRequested()
+    signal sortCycleRequested()
+    signal sortCycleBackwardRequested()
 
-    color: Qt.tint(theme.background, Qt.alpha(theme.foreground, theme.light ? 0.025 : 0.035))
-    implicitHeight: Math.round(24 * theme.textScale)
+    readonly property var sortOrders: [
+        { mode: "name", label: qsTr("Name"), glyph: "sort-name", tip: qsTr("Sorted by name") },
+        { mode: "kind", label: qsTr("Kind"), glyph: "sort-kind", tip: qsTr("Sorted by kind") },
+        { mode: "modified", label: qsTr("Newest"), glyph: "sort-newest", tip: qsTr("Newest first") },
+        { mode: "oldest", label: qsTr("Oldest"), glyph: "sort-oldest", tip: qsTr("Oldest first") },
+        { mode: "size", label: qsTr("Size"), glyph: "sort-size", tip: qsTr("Biggest first") }
+    ]
+    readonly property var currentSort: sortOrders.find(o => o.mode === sortMode) || sortOrders[0]
+
+    readonly property int topPad: 14
+    readonly property int sidePad: width < 300 ? 8 : 14
+    readonly property int rowHeight: Math.round(19 * theme.textScale)
+
+    color: theme.background
+    implicitHeight: topPad + rowHeight + 2
 
     RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: tabBar.width < 400 ? 6 : 12
-        anchors.rightMargin: tabBar.width < 400 ? 6 : 8
-        spacing: tabBar.width < 400 ? 4 : 6
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.topMargin: tabBar.topPad
+        anchors.leftMargin: tabBar.sidePad
+        anchors.rightMargin: tabBar.sidePad
+        height: tabBar.rowHeight
+        spacing: 8
 
-        // Tmux-style session badge on the left.
+        // Tmux-style session badge on the left (#[fg=black,bg=blue,bold] #S ).
         Rectangle {
             Layout.alignment: Qt.AlignVCenter
-            implicitWidth: badgeRow.implicitWidth + 10
-            implicitHeight: Math.round(16 * theme.textScale)
-            radius: Math.min(3, theme.radius)
-            color: theme.accent
+            implicitWidth: badgeRow.implicitWidth + 12
+            implicitHeight: tabBar.rowHeight
+            radius: 0
+            color: theme.blue
             Row {
                 id: badgeRow
                 anchors.centerIn: parent
@@ -45,7 +65,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     text: tabBar.tabs.length
                     color: theme.background
-                    size: 10
+                    size: 12
                     font.weight: Font.Bold
                 }
             }
@@ -72,7 +92,7 @@ Rectangle {
             Row {
                 id: tabRow
                 height: tabFlick.height
-                spacing: 4
+                spacing: 2
 
                 Repeater {
                     id: tabRepeater
@@ -87,31 +107,16 @@ Rectangle {
                             const title = modelData && modelData.paneBackend ? modelData.paneBackend.title : ""
                             return title.length > 0 ? title : qsTr("Files")
                         }
-                        readonly property bool showClose: tabBar.tabs.length > 1 && (tabHover.hovered || closeButton.hovered || active)
+                        readonly property bool showClose: tabBar.tabs.length > 1 && (tabHover.hovered || closeButton.hovered)
 
                         height: tabRow.height
-                        width: Math.min(Math.round(190 * theme.textScale), Math.max(72, Math.round(tabFlick.width * 0.6)), tabContent.implicitWidth + 16)
+                        width: Math.min(Math.round(190 * theme.textScale), Math.max(56, Math.round(tabFlick.width * 0.6)), tabContent.implicitWidth + 12)
                         onActiveChanged: if (active) Qt.callLater(() => tabFlick.ensureVisible(tab))
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.topMargin: 2
-                            anchors.bottomMargin: 2
-                            radius: Math.min(4, theme.radius)
-                            color: tab.active ? Qt.alpha(theme.accent, 0.14)
-                                 : tabHover.hovered ? Qt.alpha(theme.foreground, 0.06)
-                                 : "transparent"
-                        }
-
-                        // Crisp accent rule along the outer edge of the active tab.
-                        Rectangle {
-                            visible: tab.active
-                            x: 6
-                            y: parent.height - height
-                            width: parent.width - 12
-                            height: 2
-                            radius: 1
-                            color: theme.accent
+                            radius: 2
+                            color: tabHover.hovered ? Qt.alpha(theme.blue, 0.12) : "transparent"
                         }
 
                         HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }
@@ -128,49 +133,48 @@ Rectangle {
                         RowLayout {
                             id: tabContent
                             anchors.fill: parent
-                            anchors.leftMargin: 8
+                            anchors.leftMargin: 6
                             anchors.rightMargin: 6
-                            spacing: 2
+                            spacing: 0
 
                             FolioText {
                                 text: (tab.index + 1) + ":"
-                                color: tab.active ? theme.accent : Qt.alpha(theme.secondaryForeground, 0.75)
-                                size: 11
-                                font.weight: tab.active ? Font.Bold : Font.Medium
+                                color: tab.active || tabHover.hovered ? theme.blue : theme.muted
+                                size: 12
+                                font.weight: tab.active ? Font.Bold : Font.Normal
                             }
                             FolioText {
                                 Layout.fillWidth: true
-                                Layout.maximumWidth: Math.round(136 * theme.textScale)
-                                Layout.rightMargin: tab.showClose ? 2 : 0
+                                Layout.maximumWidth: Math.round(148 * theme.textScale)
+                                Layout.rightMargin: tab.showClose ? 4 : 0
                                 text: tab.label
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
-                                color: tab.active ? theme.accent
-                                     : tabHover.hovered ? theme.foreground : theme.secondaryForeground
-                                size: 11
-                                font.weight: tab.active ? Font.DemiBold : Font.Normal
+                                color: tab.active || tabHover.hovered ? theme.blue : theme.muted
+                                size: 12
+                                font.weight: tab.active ? Font.Bold : Font.Normal
                             }
                             AbstractButton {
                                 id: closeButton
                                 visible: tab.showClose
-                                implicitWidth: Math.round(16 * theme.textScale)
-                                implicitHeight: Math.round(16 * theme.textScale)
+                                implicitWidth: Math.round(14 * theme.textScale)
+                                implicitHeight: Math.round(14 * theme.textScale)
                                 focusPolicy: Qt.NoFocus
                                 hoverEnabled: true
                                 text: qsTr("Close tab")
                                 Accessible.name: text
                                 onClicked: tabBar.tabCloseRequested(tab.index)
                                 background: Rectangle {
-                                    radius: Math.min(3, theme.radius)
-                                    color: closeButton.hovered ? Qt.alpha(theme.foreground, 0.12) : "transparent"
+                                    radius: 2
+                                    color: closeButton.hovered ? Qt.alpha(theme.blue, 0.2) : "transparent"
                                 }
                                 contentItem: Item {
                                     Glyph {
                                         anchors.centerIn: parent
                                         name: "close"
-                                        size: 10
+                                        size: 9
                                         stroke: 1.8
-                                        color: closeButton.hovered ? theme.foreground : theme.secondaryForeground
+                                        color: closeButton.hovered ? theme.blue : theme.muted
                                     }
                                 }
                             }
@@ -180,20 +184,83 @@ Rectangle {
             }
         }
 
-        IconButton {
-            implicitWidth: Math.round(20 * theme.textScale)
-            implicitHeight: Math.round(20 * theme.textScale)
-            glyphSize: 12
-            glyph: "plus"
-            text: qsTr("New tab")
-            onClicked: tabBar.newTabRequested()
+        // Active sort order indicator on the right (tmux status-right style).
+        AbstractButton {
+            id: sortIndicator
+            objectName: "sortIndicator"
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: sortRow.implicitWidth + 10
+            implicitHeight: tabBar.rowHeight
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: true
+            text: tabBar.currentSort.label
+            Accessible.name: tabBar.currentSort.tip
+            onClicked: tabBar.sortCycleRequested()
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: tabBar.sortCycleBackwardRequested()
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            FolioToolTip {
+                visible: sortIndicator.hovered
+                text: tabBar.currentSort.tip + " (S)"
+            }
+            background: Rectangle {
+                radius: 2
+                color: sortIndicator.hovered ? Qt.alpha(theme.blue, 0.14) : "transparent"
+            }
+            contentItem: Item {
+                Row {
+                    id: sortRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Glyph {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: tabBar.currentSort.glyph
+                        size: 11
+                        stroke: 1.7
+                        color: sortIndicator.hovered ? theme.blue : theme.muted
+                    }
+                    FolioText {
+                        objectName: "sortIndicatorLabel"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: tabBar.currentSort.label
+                        color: sortIndicator.hovered ? theme.foreground : theme.blue
+                        size: 11
+                        font.weight: Font.Medium
+                    }
+                }
+            }
         }
-    }
 
-    Rectangle {
-        y: parent.height - 1
-        width: parent.width
-        height: 1
-        color: Qt.alpha(theme.foreground, 0.12)
+        AbstractButton {
+            id: newTabButton
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: tabBar.rowHeight
+            implicitHeight: tabBar.rowHeight
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: true
+            text: qsTr("New tab")
+            Accessible.name: text
+            onClicked: tabBar.newTabRequested()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            FolioToolTip {
+                visible: newTabButton.hovered
+                text: newTabButton.text
+            }
+            background: Rectangle {
+                radius: 2
+                color: newTabButton.hovered ? Qt.alpha(theme.blue, 0.14) : "transparent"
+            }
+            contentItem: Item {
+                Glyph {
+                    anchors.centerIn: parent
+                    name: "plus"
+                    size: 12
+                    stroke: 1.8
+                    color: newTabButton.hovered ? theme.blue : theme.muted
+                }
+            }
+        }
     }
 }

@@ -32,6 +32,7 @@ const QHash<QString, QColor> &fallbackColors() {
         {"lighter_background", QColor("#232329")},
         {"foreground", QColor("#c8c8d0")},
         {"bright_foreground", QColor("#ececf1")},
+        {"muted", QColor("#565f89")},
         {"red", QColor("#f7768e")},
         {"yellow", QColor("#e0af68")},
         {"blue", QColor("#7aa2f7")},
@@ -235,6 +236,10 @@ void Theme::recomputeColors() {
     // secondary color by mixing the foreground toward the background, keeping
     // roughly a 4.5:1 contrast for metadata and labels.
     m_secondaryForeground = mix(bg, fg, 0.68);
+    // Theme's own muted color (matching terminal bright-black / tmux inactive tabs),
+    // falling back to secondaryForeground when an older theme omits it.
+    m_muted = m_colors.contains("muted") ? m_colors.value("muted")
+                                         : (m_colors.isEmpty() ? color("muted") : m_secondaryForeground);
     // A tooltip is a small surface over the pane: darker in light themes,
     // lighter in dark ones, lifted just enough to read as a card.
     const QColor tipBase = m_light ? darkBackground() : m_lighterBackground;

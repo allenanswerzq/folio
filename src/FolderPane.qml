@@ -41,6 +41,9 @@ FocusScope {
     function cycleView() {
         viewMode = viewMode === "columns" ? "list" : viewMode === "list" ? "grid" : "columns"
     }
+    function stepSort(by) {
+        pathBar.stepSort(by)
+    }
 
     // The cursor's item, carried across a switch of view and a re-read of
     // the folder. By path: Recents can list two files of the same name.
@@ -48,6 +51,9 @@ FocusScope {
     property string loadedPath: ""
     // The search the loaded listing answered.
     property string loadedQuery: ""
+    // Set when the folder's sort order changes so the reloaded listing moves
+    // the selection cursor back to the top item.
+    property bool resetCursorOnLoad: false
     // First key of a two-key Vim chord (dd, yy, yp, gg, gh), cleared after
     // a short pause or on any unrelated navigation/focus change.
     property string pendingKey: ""
@@ -288,8 +294,8 @@ FocusScope {
     Shortcut { sequence: "Alt+Home"; enabled: pane.active; onActivated: backend.navigate(places.home) }
     Shortcut { sequence: "Ctrl+H"; enabled: pane.active; onActivated: backend.folder.showHidden = !backend.folder.showHidden }
     // S steps through the sort orders, Shift+S back.
-    Shortcut { sequence: "S"; enabled: pane.keys; onActivated: pathBar.stepSort(1) }
-    Shortcut { sequence: "Shift+S"; enabled: pane.keys; onActivated: pathBar.stepSort(-1) }
+    Shortcut { sequence: "S"; enabled: pane.keys; onActivated: pane.stepSort(1) }
+    Shortcut { sequence: "Shift+S"; enabled: pane.keys; onActivated: pane.stepSort(-1) }
     Shortcut { sequences: ["F5", "Refresh"]; enabled: pane.active; onActivated: { backend.folder.reload(); places.refresh(); plugins.refresh() } }
 
     // A drive being ejected can't be in use: a pane showing a folder on it
@@ -396,6 +402,10 @@ FocusScope {
 
     Connections {
         target: backend.folder
+        function onSortModeChanged() {
+            if (backend.folder.path === pane.loadedPath)
+                pane.resetCursorOnLoad = true
+        }
         // A folder arriving selects where we came from (or the first item);
         // the same folder re-read (a remembered listing refreshed, or files
         // changing on disk) keeps what was selected, and the cursor on its
@@ -406,6 +416,8 @@ FocusScope {
             if (!view.item)
                 return
             pane.clearChord()
+            const sortReset = pane.resetCursorOnLoad
+            pane.resetCursorOnLoad = false
             const leftBehind = backend.leftBehind()
             const pending = backend.takeSelection()
             const same = backend.folder.path === pane.loadedPath
@@ -425,14 +437,14 @@ FocusScope {
             // Going up or back names the folder just left, whether or not it
             // had loaded; anything else pending was picked.
             const arrived = pending ? leftBehind : !same
-            if (pending || !same)
+            if (pending || !same || sortReset)
                 pane.cursorLetGo = false
             if (answersHere && arrived) {
                 backend.folder.selectOnly(-1)
                 view.item.letGo()
             } else if (pending)
                 view.item.select(backend.folder.indexOf(pending), false)
-            else if (!same || newSearch)
+            else if (!same || newSearch || sortReset)
                 view.item.select(-1, false)
             else if (!pane.cursorLetGo)
                 view.item.select(row >= 0 ? row : Math.min(view.item.currentIndex, backend.folder.count - 1), true)

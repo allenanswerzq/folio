@@ -11125,6 +11125,98 @@ private slots:
         QTRY_VERIFY(!closing);
     }
 
+    void sortCycleUpdatesIndicatorAndResetsCursorToTop()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir themeDir;
+        write(dir.filePath("alpha.txt"), "small");
+        write(dir.filePath("beta.md"), QByteArray(500, 'b'));
+        write(dir.filePath("gamma.csv"), QByteArray(100, 'c'));
+
+        // Verify Theme::muted reads the theme's muted token matching terminal brightblack.
+        QVERIFY(QDir(themeDir.path()).mkpath("theme"));
+        write(themeDir.filePath("theme/colors.toml"),
+              "mode = \"dark\"\nbackground = \"#05182e\"\nblue = \"#3f8f8a\"\nmuted = \"#2a6b78\"\n");
+
+        Translator translator(dir.filePath("language"));
+        Theme theme(themeDir.path());
+        QCOMPARE(theme.muted(), QColor("#2a6b78"));
+        QCOMPARE(theme.blue(), QColor("#3f8f8a"));
+
+        Places places(dir.path());
+        Thumbnails thumbnails(dir.filePath("cache"));
+        Plugins plugins(QStringLiteral("en"), {});
+        QQmlEngine engine;
+        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("plugin-icon", new PluginIconProvider);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("places", &places);
+        engine.rootContext()->setContextProperty("plugins", &plugins);
+        Windows windows(&engine, &plugins);
+        Backend *backend = windows.open(dir.path());
+        QVERIFY(backend);
+        QTRY_COMPARE(backend->folder()->count(), 3);
+        auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().last());
+        QVERIFY(window);
+        window->setProperty("settled", true);
+        window->setProperty("viewMode", QStringLiteral("list"));
+        window->resize(900, 500);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowFocused(window));
+
+        // Open a second tab so the top tmux-style tab bar is visible too.
+        QTest::keyClick(window, Qt::Key_T, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("tabCount").toInt(), 2);
+        auto *pane = window->property("activePane").value<QQuickItem *>();
+        QVERIFY(pane);
+        auto *paneBackend = pane->property("paneBackend").value<Backend *>();
+        QVERIFY(paneBackend);
+        QTRY_COMPARE(paneBackend->folder()->count(), 3);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+
+        auto *tabSortLabel = window->findChild<QQuickItem *>("sortIndicatorLabel");
+        QVERIFY(tabSortLabel);
+        auto *barSortLabel = pane->findChild<QQuickItem *>("pathBarSortLabel");
+        QVERIFY(barSortLabel);
+        QCOMPARE(paneBackend->folder()->sortMode(), QStringLiteral("name"));
+        QCOMPARE(tabSortLabel->property("text").toString(), QStringLiteral("Name"));
+        QCOMPARE(barSortLabel->property("text").toString(), QStringLiteral("Name"));
+
+        // Move cursor to the last item (index 2), then press 's' to cycle sort.
+        QTest::keyClick(window, Qt::Key_J);
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 2);
+
+        QTest::keyClick(window, Qt::Key_S);
+        QTRY_COMPARE(paneBackend->folder()->sortMode(), QStringLiteral("kind"));
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(tabSortLabel->property("text").toString(), QStringLiteral("Kind"));
+        QCOMPARE(barSortLabel->property("text").toString(), QStringLiteral("Kind"));
+
+        // Move down again, then cycle forward with 's' -> Newest, cursor back to top.
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_S);
+        QTRY_COMPARE(paneBackend->folder()->sortMode(), QStringLiteral("modified"));
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(tabSortLabel->property("text").toString(), QStringLiteral("Newest"));
+        QCOMPARE(barSortLabel->property("text").toString(), QStringLiteral("Newest"));
+
+        // Move down again, then cycle backward with Shift+S -> Kind, cursor back to top.
+        QTest::keyClick(window, Qt::Key_J);
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_S, Qt::ShiftModifier);
+        QTRY_COMPARE(paneBackend->folder()->sortMode(), QStringLiteral("kind"));
+        QTRY_COMPARE(pane->property("currentIndex").toInt(), 0);
+        QCOMPARE(tabSortLabel->property("text").toString(), QStringLiteral("Kind"));
+
+        QPointer<QQuickWindow> closing = window;
+        window->close();
+        QTRY_VERIFY(!closing);
+    }
+
 private:
     // Packs `items`, from `folder`, into `archive`, its kind from its name.
     static void pack(const QString &archive, const QString &folder, const QStringList &items)

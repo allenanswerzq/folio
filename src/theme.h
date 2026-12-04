@@ -22,6 +22,7 @@ class Theme : public QObject {
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed)
     Q_PROPERTY(QColor brightForeground READ brightForeground NOTIFY changed)
     Q_PROPERTY(QColor secondaryForeground READ secondaryForeground NOTIFY changed)
+    Q_PROPERTY(QColor muted READ muted NOTIFY changed)
     Q_PROPERTY(QColor red READ red NOTIFY changed)
     Q_PROPERTY(QColor yellow READ yellow NOTIFY changed)
     Q_PROPERTY(QColor blue READ blue NOTIFY changed)
@@ -59,6 +60,7 @@ public:
     QColor foreground() const { return color("foreground"); }
     QColor brightForeground() const { return color("bright_foreground"); }
     QColor secondaryForeground() const { return m_secondaryForeground; }
+    QColor muted() const { return m_muted; }
     QColor red() const { return color("red"); }
     QColor yellow() const { return color("yellow"); }
     QColor blue() const { return color("blue"); }
@@ -118,6 +120,7 @@ private:
     QColor m_lighterBackground;
     QColor m_accentForeground;
     QColor m_secondaryForeground;
+    QColor m_muted;
     QColor m_tooltipBackground;
     QColor m_tooltipForeground;
     QColor m_folderFill;

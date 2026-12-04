@@ -274,9 +274,12 @@ ApplicationWindow {
             width: parent.width
             tabs: win.tabs
             currentIndex: win.currentTab
+            sortMode: win.activePane ? win.activePane.paneBackend.folder.sortMode : "name"
             onTabSelected: (index) => win.selectTab(index)
             onTabCloseRequested: (index) => win.closeTab(index)
             onNewTabRequested: win.openTab(win.activePane.paneBackend.path)
+            onSortCycleRequested: if (win.activePane) win.activePane.stepSort(1)
+            onSortCycleBackwardRequested: if (win.activePane) win.activePane.stepSort(-1)
         }
         Rectangle {
             y: win.barAtBottom ? parent.height - parent.chooserHeight - height : parent.tabBarHeight

@@ -381,15 +381,18 @@ Rectangle {
                 : qsTr("Show as columns")
             onClicked: bar.cycleView()
         }
-        IconButton {
+        AbstractButton {
             id: sortButton
-            implicitWidth: bar.buttonSize
+            objectName: "pathBarSortButton"
+            readonly property bool active: !!sortMenuLoader.item && sortMenuLoader.item.visible
+            readonly property bool showLabel: bar.width >= 320
+            implicitWidth: showLabel ? sortButtonRow.implicitWidth + 10 : bar.buttonSize
             implicitHeight: bar.buttonSize
-            glyphSize: bar.buttonGlyph
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: true
             // Shows the order in use, and says it on hover.
-            glyph: bar.currentSort.glyph
             text: bar.currentSort.tip
-            active: !!sortMenuLoader.item && sortMenuLoader.item.visible
+            Accessible.name: text
             // Under the button, reaching toward the files.
             // A second click closes it.
             onClicked: {
@@ -398,6 +401,40 @@ Rectangle {
                 } else {
                     sortMenuLoader.active = true
                     bar.openMenu(sortMenuLoader.item, sortButton)
+                }
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            FolioToolTip {
+                visible: sortButton.hovered && !sortButton.active
+                text: sortButton.text
+            }
+            background: Rectangle {
+                radius: Math.min(6, theme.radius)
+                color: sortButton.active ? Qt.alpha(theme.accent, 0.18)
+                     : sortButton.hovered ? Qt.alpha(theme.foreground, 0.08)
+                     : "transparent"
+            }
+            contentItem: Item {
+                Row {
+                    id: sortButtonRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Glyph {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: bar.currentSort.glyph
+                        size: bar.buttonGlyph
+                        color: sortButton.active ? theme.accent
+                             : sortButton.hovered ? theme.foreground : theme.secondaryForeground
+                    }
+                    FolioText {
+                        objectName: "pathBarSortLabel"
+                        visible: sortButton.showLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: bar.currentSort.label
+                        size: 11
+                        color: sortButton.active ? theme.accent
+                             : sortButton.hovered ? theme.foreground : theme.secondaryForeground
+                    }
                 }
             }
         }
