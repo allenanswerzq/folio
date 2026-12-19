@@ -62,9 +62,9 @@ QThreadPool &FolderModel::listingPool() {
     static QThreadPool *const pool = [] {
         qAddPostRoutine([] { listingPool().waitForDone(1000); });
         auto *p = new QThreadPool;
-        // Four, not the CPU count, so a few folders stuck on dead mounts leave
-        // others listing without spinning up extra idle worker threads and arenas.
-        p->setMaxThreadCount(4);
+        // Eight, not the CPU count, so a few folders stuck on dead mounts leave
+        // others listing; short expiry reclaims idle threads promptly.
+        p->setMaxThreadCount(8);
         p->setExpiryTimeout(5000);
         return p;
     }();
