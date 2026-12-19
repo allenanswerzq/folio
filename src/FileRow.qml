@@ -96,8 +96,8 @@ Item {
             visible: row.tree
             active: row.tree
             Layout.rightMargin: -8
-            implicitWidth: Math.round(18 * theme.textScale)
-            implicitHeight: row.implicitHeight
+            Layout.preferredWidth: Math.round(18 * theme.textScale)
+            Layout.preferredHeight: row.implicitHeight
             sourceComponent: Item {
                 Glyph {
                     visible: row.isDir

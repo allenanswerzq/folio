@@ -56,6 +56,7 @@
 #include "fileops.h"
 #include "foldermodel.h"
 #include "foreignparent.h"
+#include "glyphprovider.h"
 #include "kineticscroll.h"
 #include "mounter.h"
 #include "places.h"
@@ -7838,6 +7839,7 @@ private slots:
         previewer.start(dir.filePath("notes.txt"), false, "name");
         QQmlApplicationEngine engine;
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("glyph", new GlyphProvider);
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("previewer", &previewer);
@@ -7879,6 +7881,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", QVariantMap{{"language", "en"}});
         engine.rootContext()->setContextProperty("previewer", &previewer);
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("glyph", new GlyphProvider);
         QQmlComponent component(&engine, QUrl::fromLocalFile(sourceFolder() + "/PreviewWindow.qml"));
         std::unique_ptr<QObject> window(component.create());
         QVERIFY2(window, qPrintable(component.errorString()));
@@ -7955,6 +7958,7 @@ private slots:
         previewer.start(dir.filePath("x.<b>ty"), false, "name");
         QQmlApplicationEngine engine;
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("glyph", new GlyphProvider);
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("previewer", &previewer);
@@ -8075,6 +8079,7 @@ private slots:
         auto *images = new GatedImages;
         engine.addImageProvider("gated", images);
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("glyph", new GlyphProvider);
         const auto unblock = qScopeGuard([&] { images->release.release(); });
         QQmlComponent stand(&engine);
         stand.setData("import QtQml\n"
@@ -9063,6 +9068,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", QVariantMap{{"language", "en"}});
         engine.rootContext()->setContextProperty("previewer", &previewer);
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("glyph", new GlyphProvider);
         QQmlComponent pdf(&engine);
         pdf.setData("import QtQuick.Pdf\nPdfDocument {}\n", QUrl());
         if (pdf.isError())
@@ -9426,6 +9432,7 @@ private slots:
 
         // UI glyphs scale with theme.textScale unless opted out (`scaled: false`).
         QQmlEngine engine;
+        engine.addImageProvider("glyph", new GlyphProvider);
         engine.rootContext()->setContextProperty("theme", &theme);
         QQmlComponent glyphComp(&engine, QUrl("qrc:/FolioUI/Glyph.qml"));
         QVERIFY2(glyphComp.isReady(), qPrintable(glyphComp.errorString()));
@@ -10401,6 +10408,7 @@ private slots:
         previewer.start(dir.filePath("note.txt"), false, "name");
         QQmlApplicationEngine engine;
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        engine.addImageProvider("glyph", new GlyphProvider);
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("previewer", &previewer);
