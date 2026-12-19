@@ -334,6 +334,12 @@ QByteArray Thumbnails::imageFormatForFile(const QString &path, const QString &mi
     return {};
 }
 
+static QImage readImageStrict(const QString &path, const char *format) {
+    QImageReader reader(path, format);
+    reader.setDecideFormatFromContent(false);
+    return reader.read();
+}
+
 QString Thumbnails::cachePath(const QString &key, int size) const {
     return m_cache + "/" + bucketFor(size) + "/" + key;
 }
@@ -385,7 +391,8 @@ QImage Thumbnails::sharpCached(const QString &path, int pixels) const {
     for (const QString &candidate : {jpg, png}) {
         const QFileInfo cached(candidate);
         if (cached.exists() && cached.lastModified() == modified) {
-            if (QImage image(candidate); !image.isNull()) {
+            const char *fmt = candidate.endsWith(QLatin1String(".png")) ? "png" : "jpeg";
+            if (QImage image = readImageStrict(candidate, fmt); !image.isNull()) {
                 const qsizetype bytes = image.sizeInBytes();
                 if (bytes > 0 && bytes <= m_sharpMemory.maxCost()) {
                     std::lock_guard lock(m_sharpMemoryMutex);
@@ -426,7 +433,7 @@ QImage Thumbnails::sharp(const QString &path, const QString &mime, int pixels, b
     for (const bool alpha : {false, true}) {
         const QFileInfo cached(sharpPath(stem, pixels, alpha));
         if (cached.exists() && cached.lastModified() == modified) {
-            if (QImage image(cached.filePath()); !image.isNull()) {
+            if (QImage image = readImageStrict(cached.filePath(), alpha ? "png" : "jpeg"); !image.isNull()) {
                 rememberMem(image);
                 return image;
             }
@@ -524,7 +531,7 @@ Thumbnails::CacheLookup Thumbnails::loadCached(const QString &path, int size, QI
 
     const QDateTime modified = info.lastModified();
     if (hasCached) {
-        if (const QImage image(cachedFile); madeFor(image, modified)) {
+        if (const QImage image = readImageStrict(cachedFile, "png"); madeFor(image, modified)) {
             if (imageOut)
                 *imageOut = image;
             return CacheLookup::Hit;
@@ -551,7 +558,7 @@ QImage Thumbnails::loadNow(const QString &path, const QString &mime, int size, b
     const QDateTime modified = info.lastModified();
     *modifiedOut = modified;
     const QString key = cacheKey(path);
-    if (const QImage image(cachePath(key, size)); madeFor(image, modified))
+    if (const QImage image = readImageStrict(cachePath(key, size), "png"); madeFor(image, modified))
         return image;
     if (failedBefore(key, modified))
         return {};
@@ -712,7 +719,7 @@ QImage Thumbnails::pdfPage(const QString &path, int pixels, int patience, const 
     if (!run(process, "pdftoppm", {"-f", "1", "-l", "1", "-singlefile", "-png", "-scale-to",
                                    QString::number(pixels), path, scratch.filePath("page")}, patience, stop))
         return {};
-    return QImage(scratch.filePath("page.png"));
+    return readImageStrict(scratch.filePath("page.png"), "png");
 }
 
 QImage Thumbnails::runThumbnailer(const QString &command, const QString &path, int pixels,
@@ -747,7 +754,7 @@ QImage Thumbnails::runThumbnailer(const QString &command, const QString &path, i
     process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
     if (!run(process, program, args, m_patience, stop))
         return {};
-    return QImage(output);
+    return readImageStrict(output, "png");
 }
 
 void Thumbnails::remember(QImage image, const QString &path, int size, const QDateTime &modified) const {
@@ -768,7 +775,7 @@ void Thumbnails::rememberFailure(const QString &path, const QDateTime &modified)
 }
 
 bool Thumbnails::failedBefore(const QString &key, const QDateTime &modified) const {
-    const QImage marker(failPath(key));
+    const QImage marker = readImageStrict(failPath(key), "png");
     return madeFor(marker, modified) && marker.text("X-Folio::Round") == failedRound;
 }
 
