@@ -5,7 +5,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
-#include <QImageReader>
 #include <QMimeDatabase>
 #include <QProcess>
 #include <QTimer>
@@ -41,12 +40,30 @@ QString Previewer::viewerFor(const QString &mime, bool isDir) {
             return "animated";
         // Qt decodes the common formats at full size; the rest (HEIC, JPEG
         // XL, raw camera files) go through the installed thumbnailers at the
-        // largest size the cache spec has.
-        static const QSet<QByteArray> supported = [] {
-            const auto list = QImageReader::supportedMimeTypes();
-            return QSet<QByteArray>(list.cbegin(), list.cend());
-        }();
-        if (supported.contains(mime.toLatin1()))
+        // largest size the cache spec has. Keep a static allowlist instead of
+        // calling QImageReader::supportedMimeTypes(), which dlopens every
+        // imageformat plugin (including libqpdf/libQt6Pdf/libtiff/libQt6Svg).
+        static const QSet<QString> supported{
+            QStringLiteral("image/png"),
+            QStringLiteral("image/jpeg"),
+            QStringLiteral("image/bmp"),
+            QStringLiteral("image/x-ms-bmp"),
+            QStringLiteral("image/svg+xml"),
+            QStringLiteral("image/svg+xml-compressed"),
+            QStringLiteral("image/tiff"),
+            QStringLiteral("image/x-icon"),
+            QStringLiteral("image/vnd.microsoft.icon"),
+            QStringLiteral("image/x-xpixmap"),
+            QStringLiteral("image/x-xbitmap"),
+            QStringLiteral("image/x-tga"),
+            QStringLiteral("image/x-targa"),
+            QStringLiteral("image/vnd.wap.wbmp"),
+            QStringLiteral("image/x-portable-bitmap"),
+            QStringLiteral("image/x-portable-graymap"),
+            QStringLiteral("image/x-portable-pixmap"),
+            QStringLiteral("image/x-icns"),
+        };
+        if (supported.contains(mime))
             return "image";
         return "thumbnail";
     }

@@ -1022,6 +1022,7 @@ QImage PluginIconProvider::requestImage(const QString &id, QSize *size, const QS
     QImage image;
     if (!fmt.isEmpty()) {
         QImageReader reader(path, fmt);
+        reader.setAutoDetectImageFormat(false);
         reader.setDecideFormatFromContent(false);
         reader.setScaledSize(want);
         image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);

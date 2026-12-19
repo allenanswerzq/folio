@@ -335,7 +335,10 @@ QByteArray Thumbnails::imageFormatForFile(const QString &path, const QString &mi
 }
 
 static QImage readImageStrict(const QString &path, const char *format) {
+    if (!QFileInfo::exists(path))
+        return {};
     QImageReader reader(path, format);
+    reader.setAutoDetectImageFormat(false);
     reader.setDecideFormatFromContent(false);
     return reader.read();
 }
@@ -455,6 +458,7 @@ QImage Thumbnails::sharp(const QString &path, const QString &mime, int pixels, b
     if (fmt.isEmpty())
         return fallback();
     QImageReader reader(path, fmt);
+    reader.setAutoDetectImageFormat(false);
     reader.setDecideFormatFromContent(false);
     reader.setAutoTransform(true);
     if (!reader.canRead())
@@ -505,7 +509,12 @@ QImage Thumbnails::cached(const QString &path) const {
     const QString uri = fileUri(path);
 
     for (const int size : {128, 256, 512, 1024}) {
-        QImageReader reader(cachePath(key, size), "png");
+        const QString cachedFile = cachePath(key, size);
+        if (!QFileInfo::exists(cachedFile))
+            continue;
+        QImageReader reader(cachedFile, "png");
+        reader.setAutoDetectImageFormat(false);
+        reader.setDecideFormatFromContent(false);
         const QSize pixels = reader.size();
         if (!pixels.isValid() || pixels.width() > size || pixels.height() > size)
             continue;
@@ -608,6 +617,7 @@ QImage Thumbnails::generate(const QString &path, const QString &mime, int pixels
         const QByteArray fmt = imageFormatForFile(path, mime);
         if (!fmt.isEmpty()) {
             QImageReader reader(path, fmt);
+            reader.setAutoDetectImageFormat(false);
             reader.setDecideFormatFromContent(false);
             reader.setAutoTransform(true);
             if (reader.canRead()) {
@@ -971,6 +981,7 @@ QQuickImageResponse *ThumbnailProvider::requestImageResponse(const QString &id, 
                         const QByteArray fmt = Thumbnails::imageFormatForFile(path);
                         if (!fmt.isEmpty()) {
                             QImageReader reader(path, fmt);
+                            reader.setAutoDetectImageFormat(false);
                             reader.setDecideFormatFromContent(false);
                             original = reader.size();
                             if (reader.transformation().testFlag(QImageIOHandler::TransformationRotate90))

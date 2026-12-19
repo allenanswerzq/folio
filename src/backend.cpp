@@ -684,6 +684,7 @@ void Backend::describe(const QVariantMap &item, bool inTrash) {
             const QByteArray fmt = Thumbnails::imageFormatForFile(path, read.value("mime", mime).toString());
             if (!fmt.isEmpty()) {
                 QImageReader reader(path, fmt);
+                reader.setAutoDetectImageFormat(false);
                 reader.setDecideFormatFromContent(false);
                 reader.setAutoTransform(true);
                 // A decoder that throws (LibRaw, #164) leaves the size unknown,
