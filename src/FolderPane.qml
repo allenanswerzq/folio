@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 
 // One folder pane: its path bar, problems banner and the files (grid,
@@ -11,7 +11,7 @@ FocusScope {
     id: pane
 
     // The window this pane is in, for the state the panes share.
-    readonly property var host: ApplicationWindow.window
+    readonly property var host: T.ApplicationWindow.window
     readonly property bool active: !!host && host.activePane === pane
     readonly property var paneBackend: backend
     readonly property var paneFileOps: fileOps

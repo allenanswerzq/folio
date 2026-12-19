@@ -1,11 +1,15 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 
 // A thin rule between groups of menu entries, with little room around it.
-MenuSeparator {
+T.MenuSeparator {
     property bool shown: true
     visible: shown
     height: shown ? implicitHeight : 0
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                            implicitContentWidth + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+                             implicitContentHeight + topPadding + bottomPadding)
     topPadding: 4
     bottomPadding: 4
     contentItem: Rectangle {

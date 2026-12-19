@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 
 // The folder as a list, and a tree, as in the Finder: name, size and date
 // (the date, then the size, step aside in a narrow window), and an arrow on

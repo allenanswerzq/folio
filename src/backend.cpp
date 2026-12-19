@@ -1,6 +1,7 @@
 #include "backend.h"
 #include "fileops.h"
 #include "previewer.h"
+#include "thumbnails.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -624,6 +625,7 @@ void Backend::describe(const QVariantMap &item, bool inTrash) {
         static QThreadPool *const listing = [] {
             auto *pool = new QThreadPool;
             pool->setMaxThreadCount(1);
+            pool->setExpiryTimeout(5000);
             return pool;
         }();
         auto *names = new QFutureWatcher<QString>(this);
@@ -651,7 +653,8 @@ void Backend::describe(const QVariantMap &item, bool inTrash) {
     // could not name has its type read from what it holds.
     static QThreadPool *const reading = [] {
         auto *pool = new QThreadPool;
-        pool->setMaxThreadCount(4);
+        pool->setMaxThreadCount(2);
+        pool->setExpiryTimeout(5000);
         return pool;
     }();
     const bool unnamed = mime == "application/octet-stream";
@@ -678,21 +681,25 @@ void Backend::describe(const QVariantMap &item, bool inTrash) {
             read.insert("mime", FolderModel::typeByContent(path, mime));
         }
         if (kind == "image") {
-            QImageReader reader(path);
-            reader.setAutoTransform(true);
-            // A decoder that throws (LibRaw, #164) leaves the size unknown,
-            // rather than throwing again where the result is read, on the
-            // window's thread.
-            QSize size;
-            try {
-                size = reader.size();
-            } catch (...) {
-            }
-            // Numbers, not text: the pane writes them in the language's
-            // digits, and again when the language changes.
-            if (size.isValid()) {
-                read.insert("width", size.width());
-                read.insert("height", size.height());
+            const QByteArray fmt = Thumbnails::imageFormatForFile(path, read.value("mime", mime).toString());
+            if (!fmt.isEmpty()) {
+                QImageReader reader(path, fmt);
+                reader.setDecideFormatFromContent(false);
+                reader.setAutoTransform(true);
+                // A decoder that throws (LibRaw, #164) leaves the size unknown,
+                // rather than throwing again where the result is read, on the
+                // window's thread.
+                QSize size;
+                try {
+                    size = reader.size();
+                } catch (...) {
+                }
+                // Numbers, not text: the pane writes them in the language's
+                // digits, and again when the language changes.
+                if (size.isValid()) {
+                    read.insert("width", size.width());
+                    read.insert("height", size.height());
+                }
             }
         } else if (kind == "text") {
             // Enough of the top of the file to recognize it, never the whole

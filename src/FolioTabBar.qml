@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 
 // Tmux-style numbered tab strip across the top of the window: matches the
@@ -154,7 +154,7 @@ Rectangle {
                                 size: 12
                                 font.weight: tab.active ? Font.Bold : Font.Normal
                             }
-                            AbstractButton {
+                            T.AbstractButton {
                                 id: closeButton
                                 visible: tab.showClose
                                 implicitWidth: Math.round(14 * theme.textScale)
@@ -185,7 +185,7 @@ Rectangle {
         }
 
         // Active sort order indicator on the right (tmux status-right style).
-        AbstractButton {
+        T.AbstractButton {
             id: sortIndicator
             objectName: "sortIndicator"
             Layout.alignment: Qt.AlignVCenter
@@ -233,7 +233,7 @@ Rectangle {
             }
         }
 
-        AbstractButton {
+        T.AbstractButton {
             id: newTabButton
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: tabBar.rowHeight

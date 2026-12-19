@@ -63,6 +63,10 @@ public:
 
     static QString cacheKey(const QString &path);
     static QString bucketFor(int size);
+    // Detect an explicit Qt QImageReader format from file magic bytes and MIME
+    // type so Qt never dlopens unrelated imageformat plugins (e.g. libqpdf,
+    // libqtiff, libqsvg) while probing non-images or common PNG/JPEG files.
+    static QByteArray imageFormatForFile(const QString &path, const QString &mime = {});
     // A text file's first lines set on a page in the given colors. Made
     // fresh each time rather than cached, since the colors follow the theme.
     static QImage textPage(const QString &path, int pixels, const QColor &paper, const QColor &ink);

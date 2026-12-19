@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import "Format.js" as Format
 
@@ -7,7 +7,7 @@ import "Format.js" as Format
 // pictures at full size, video and audio playing, PDFs to scroll through,
 // text to read. Arrows step through the folder, Enter opens the file in its
 // app, Space or Escape closes.
-ApplicationWindow {
+T.ApplicationWindow {
     id: win
     // Never bigger than the screen it opens on: smaller screens keep a margin
     // all around, the bar included.
@@ -348,8 +348,8 @@ ApplicationWindow {
                 color: theme.foreground
             }
 
-            ScrollBar.vertical: FolioScrollBar { }
-            ScrollBar.horizontal: FolioScrollBar { }
+            T.ScrollBar.vertical: FolioScrollBar { }
+            T.ScrollBar.horizontal: FolioScrollBar { }
         }
     }
 
@@ -390,7 +390,7 @@ ApplicationWindow {
                 font.pixelSize: Math.round(13 * theme.textScale)
             }
 
-            ScrollBar.vertical: FolioScrollBar { }
+            T.ScrollBar.vertical: FolioScrollBar { }
         }
     }
 

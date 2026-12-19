@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 
 // What a file chooser's window adds to a Folio window, along the bottom:
@@ -12,9 +12,9 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    required property var pane
+    property var pane
     readonly property int barHeight: bar.height
-    readonly property var host: ApplicationWindow.window
+    readonly property var host: T.ApplicationWindow.window
     readonly property bool naming: chooser.mode === "save"
     // Keys go to the name or the Replace prompt, not the window's shortcuts.
     readonly property bool typing: nameField.activeFocus || confirm.visible

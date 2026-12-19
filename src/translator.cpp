@@ -1,5 +1,6 @@
 #include "translator.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -105,10 +106,29 @@ QString Translator::pluralCategory(const QString &code, long long count) {
     return n == 1 ? "one" : "other";
 }
 
+QString Translator::defaultCatalogDirectory() {
+    const QString env = qEnvironmentVariable("FOLIO_I18N_PATH");
+    if (!env.isEmpty() && QFileInfo::exists(env))
+        return env;
+    if (QCoreApplication::instance()) {
+        const QString appDir = QCoreApplication::applicationDirPath();
+        for (const char *rel : {"/../share/folio/i18n", "/../src/i18n"}) {
+            const QString candidate = QDir::cleanPath(appDir + QLatin1String(rel));
+            if (QFileInfo::exists(candidate + "/en.json"))
+                return candidate;
+        }
+    }
+#ifdef FOLIO_PACKAGED_I18N
+    if (QFileInfo::exists(QStringLiteral(FOLIO_PACKAGED_I18N) + "/en.json"))
+        return QStringLiteral(FOLIO_PACKAGED_I18N);
+#endif
+    return QStringLiteral(":/i18n");
+}
+
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
       m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
-      m_catalogDirectory(catalogDirectory) {
+      m_catalogDirectory(catalogDirectory.isEmpty() ? defaultCatalogDirectory() : catalogDirectory) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });

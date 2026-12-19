@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Folio 1.0
 import QtQuick.Layouts
 import "Format.js" as Format
@@ -227,7 +228,7 @@ Item {
         acceptedButtons: Qt.MiddleButton
         enabled: row.isDir && (typeof chooser === "undefined" || !chooser)
         onTapped: {
-            const w = ApplicationWindow.window
+            const w = Window.window
             if (w && w.openTab)
                 w.openTab(row.path)
         }

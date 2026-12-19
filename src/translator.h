@@ -21,8 +21,9 @@ class Translator : public QTranslator {
     Q_PROPERTY(QString dateLocale READ dateLocale NOTIFY changed)
 
 public:
-    explicit Translator(const QString &languageFile = {}, const QString &catalogDirectory = ":/i18n",
+    explicit Translator(const QString &languageFile = {}, const QString &catalogDirectory = {},
                         QObject *parent = nullptr);
+    static QString defaultCatalogDirectory();
     ~Translator() override;
 
     QString language() const;

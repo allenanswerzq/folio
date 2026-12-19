@@ -1,11 +1,11 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import "Format.js" as Format
 
 // A menu entry: its label, the key that does the same on the right, and for
 // a submenu Folio's own arrow. Highlighted (by mouse or keyboard) it takes a
 // tint of the accent; no ripple, no animation.
-MenuItem {
+T.MenuItem {
     id: entry
 
     property string keys
@@ -27,6 +27,8 @@ MenuItem {
     visible: shown
     height: shown ? implicitHeight : 0
     activeFocusOnTab: shown
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                            implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(32, Math.round(28 * theme.textScale))
     leftPadding: 14
     rightPadding: 14

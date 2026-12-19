@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 
 // A square toolbar button holding one glyph. `text` is its accessible name
 // and tooltip, never drawn.
-AbstractButton {
+T.AbstractButton {
     id: button
 
     property string glyph

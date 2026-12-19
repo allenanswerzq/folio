@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import Folio
 
 // Columns, as in the macOS Finder: the folders on the way here from the
@@ -136,7 +136,7 @@ Item {
         onContentXChanged: Qt.callLater(view.loadColumns)
         onContentWidthChanged: view.revealEnd()
         onWidthChanged: view.revealEnd()
-        ScrollBar.horizontal: FolioScrollBar { }
+        T.ScrollBar.horizontal: FolioScrollBar { }
 
         Row {
             id: row

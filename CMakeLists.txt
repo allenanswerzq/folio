@@ -20,7 +20,7 @@ endif()
 # to build Folio alone, without Qt Test.
 option(BUILD_TESTING "Build the tests" ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Concurrent)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickTemplates2 DBus Concurrent)
 if(BUILD_TESTING)
   find_package(Qt6 REQUIRED COMPONENTS Test)
 endif()
@@ -37,13 +37,15 @@ list(REMOVE_ITEM folio_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(folio_core STATIC ${folio_sources})
 target_include_directories(folio_core PUBLIC src)
 target_link_libraries(folio_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent
+  Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2 Qt6::DBus Qt6::Concurrent
   PkgConfig::GIO PkgConfig::FONTCONFIG ZLIB::ZLIB)
 if(WAYLAND_CLIENT_FOUND AND TARGET Qt6::GuiPrivate)
   target_link_libraries(folio_core PUBLIC Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
   target_compile_definitions(folio_core PRIVATE FOLIO_WAYLAND_FOREIGN=1)
 endif()
-target_compile_options(folio_core PUBLIC -Wall -Wextra)
+target_compile_options(folio_core PUBLIC -Wall -Wextra
+  $<$<CONFIG:Release>:-Os -ffunction-sections -fdata-sections>)
+set_target_properties(folio_core PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
 
 # Precompile Folio's QML and JS with qmlcachegen so cold start loads compiled
 # bytecode/C++ from the binary instead of parsing QML on launch. Optional
@@ -71,11 +73,13 @@ qt_add_qml_module(folio_core
 
 add_executable(folio src/main.cpp src/resources.qrc)
 target_link_libraries(folio PRIVATE folio_core)
+target_link_options(folio PRIVATE $<$<CONFIG:Release>:-Wl,--gc-sections>)
 
 # Where an installed Folio finds its bundled plugins: /usr/share/folio/plugins
 # for the usual -DCMAKE_INSTALL_PREFIX=/usr.
 target_compile_definitions(folio_core PRIVATE
-  FOLIO_PACKAGED_PLUGINS="${CMAKE_INSTALL_FULL_DATADIR}/folio/plugins")
+  FOLIO_PACKAGED_PLUGINS="${CMAKE_INSTALL_FULL_DATADIR}/folio/plugins"
+  FOLIO_PACKAGED_I18N="${CMAKE_INSTALL_FULL_DATADIR}/folio/i18n")
 
 if(BUILD_TESTING)
   # The tests compile the same sources, run offscreen, and read the QML they
@@ -84,7 +88,8 @@ if(BUILD_TESTING)
   add_executable(folio_tests tests/folio_tests.cpp src/resources.qrc)
   target_link_libraries(folio_tests PRIVATE folio_core Qt6::Test)
   add_test(NAME folio_tests COMMAND folio_tests)
-  set_tests_properties(folio_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+  set_tests_properties(folio_tests PROPERTIES ENVIRONMENT
+    "QT_QPA_PLATFORM=offscreen;FOLIO_I18N_PATH=${CMAKE_SOURCE_DIR}/src/i18n")
   # The bundled plugins, which the tests run against stubs.
   target_compile_definitions(folio_tests PRIVATE FOLIO_PLUGINS="${CMAKE_SOURCE_DIR}/plugins")
 endif()
@@ -110,3 +115,5 @@ install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/folio)
 install(FILES README.md docs/plugins.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 # The bundled plugins keep their modes, so their commands stay executable.
 install(DIRECTORY plugins DESTINATION ${CMAKE_INSTALL_DATADIR}/folio USE_SOURCE_PERMISSIONS)
+# Translation catalogs live on disk so only the active language is read into RAM.
+install(DIRECTORY src/i18n DESTINATION ${CMAKE_INSTALL_DATADIR}/folio)

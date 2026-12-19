@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 
 // A dialog button: the accent when it's the main choice, red when it
 // erases something, quiet otherwise. No ripple, no animation.
-AbstractButton {
+T.AbstractButton {
     id: button
     property bool primary: false
     property bool destructive: false

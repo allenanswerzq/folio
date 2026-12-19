@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtMultimedia
 import "Format.js" as Format
@@ -129,9 +129,14 @@ Item {
                     color: theme.foreground
                     size: 12
                 }
-                Slider {
+                T.Slider {
                     id: seekBar
                     Layout.fillWidth: true
+                    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                                            implicitHandleWidth + leftPadding + rightPadding)
+                    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+                                             implicitHandleHeight + topPadding + bottomPadding)
+                    padding: 6
                     from: 0
                     to: Math.max(1, player.duration)
                     value: player.position

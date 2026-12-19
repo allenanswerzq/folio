@@ -182,7 +182,7 @@ Item {
             acceptedButtons: Qt.MiddleButton
             enabled: tile.isDir && (typeof chooser === "undefined" || !chooser)
             onTapped: {
-                const w = ApplicationWindow.window
+                const w = Window.window
                 if (w && w.openTab)
                     w.openTab(tile.path)
             }

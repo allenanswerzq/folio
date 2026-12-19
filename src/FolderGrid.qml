@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import Folio 1.0
 
 // The folder as a grid of tiles with real previews.
@@ -115,7 +115,7 @@ GridView {
     cellWidth: Math.floor(width / columns)
     cellHeight: Math.round(70 + 30 * theme.textScale) + Math.round(92 * tileZoom)
     highlightFollowsCurrentItem: false
-    ScrollBar.vertical: FolioScrollBar { }
+    T.ScrollBar.vertical: FolioScrollBar { }
 
     delegate: FileTile {
         width: grid.cellWidth

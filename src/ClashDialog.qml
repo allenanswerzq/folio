@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 
 // Asks what to do when a name is already taken where files are going,
@@ -40,7 +40,7 @@ FolioDialog {
         wrapMode: Text.Wrap
     }
 
-    AbstractButton {
+    T.AbstractButton {
         id: forAll
         visible: dialog.others > 0
         checkable: true

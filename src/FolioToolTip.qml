@@ -1,12 +1,21 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 
 // A hover message that follows the active theme. Material's ToolTip forces a
 // dark gray surface and inherits the app's foreground as its text, so on a
 // light theme the words nearly vanish. Paint it with colors from the palette
 // instead: a surface a step from the pane, and an ink that reads on it.
-ToolTip {
+T.ToolTip {
     id: tip
+
+    x: parent ? (parent.width - implicitWidth) / 2 : 0
+    y: -implicitHeight - 3
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                            implicitContentWidth + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+                             implicitContentHeight + topPadding + bottomPadding)
+    margins: 6
+    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
 
     delay: 600
     // Like the toolbar's old tooltips: shown at once, without a fade.

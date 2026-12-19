@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtCore
 
@@ -84,7 +84,7 @@ FolioDialog {
         onAccepted: prompt.submit()
     }
 
-    AbstractButton {
+    T.AbstractButton {
         id: rememberBox
         visible: !prompt.question && prompt.mounter.canRemember
         checkable: true

@@ -1620,8 +1620,8 @@ private slots:
         QQmlComponent component(&engine);
         component.setData(R"(
             import QtQuick
-            import QtQuick.Controls
-            ApplicationWindow {
+            import QtQuick.Templates as T
+            T.ApplicationWindow {
                 width: 900; height: 620; visible: true
                 property string viewMode: "columns"
                 property real zoom: 1
@@ -1690,8 +1690,8 @@ private slots:
         QQmlComponent component(&engine);
         component.setData(R"(
             import QtQuick
-            import QtQuick.Controls
-            ApplicationWindow {
+            import QtQuick.Templates as T
+            T.ApplicationWindow {
                 width: 900; height: 620; visible: true
                 property string viewMode: "columns"
                 property real zoom: 1
@@ -8461,8 +8461,8 @@ private slots:
         QQmlComponent component(&engine);
         component.setData(R"(
             import QtQuick
-            import QtQuick.Controls
-            ApplicationWindow {
+            import QtQuick.Templates as T
+            T.ApplicationWindow {
                 width: 900; height: 620; visible: true
                 property string viewMode: "list"
                 property real zoom: 1
@@ -8539,8 +8539,8 @@ private slots:
         QQmlComponent component(&engine);
         component.setData(R"(
             import QtQuick
-            import QtQuick.Controls
-            ApplicationWindow {
+            import QtQuick.Templates as T
+            T.ApplicationWindow {
                 width: 900; height: 620; visible: true
                 property string viewMode: "list"
                 property real zoom: 1
@@ -9717,14 +9717,12 @@ private slots:
 
     void everyCatalogIsCompiledIn()
     {
-        QFile resources(sourceFolder() + "/resources.qrc");
-        QVERIFY(resources.open(QIODevice::ReadOnly));
-        const QString listed = QString::fromUtf8(resources.readAll());
-        QStringList left;
-        for (const QString &name : QDir(sourceFolder() + "/i18n").entryList({"*.json"}, QDir::Files))
-            if (!listed.contains("<file>i18n/" + name + "</file>"))
-                left << name;
-        QVERIFY2(left.isEmpty(), qPrintable("not in resources.qrc: " + left.join(", ")));
+        // Catalogs are installed on disk so only the active language is read.
+        QFile cmake(QFileInfo(sourceFolder()).absolutePath() + "/CMakeLists.txt");
+        QVERIFY(cmake.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(cmake.readAll()).contains("install(DIRECTORY src/i18n"));
+        QVERIFY(QFileInfo::exists(Translator::defaultCatalogDirectory() + "/en.json"));
+        QVERIFY(!QDir(sourceFolder() + "/i18n").entryList({"*.json"}, QDir::Files).isEmpty());
     }
 
     void chooserReadsWhatTheAppAsks()

@@ -238,6 +238,102 @@ static int bucketPixels(const QString &bucket) {
     return 1024;
 }
 
+QByteArray Thumbnails::imageFormatForFile(const QString &path, const QString &mime) {
+    if (!mime.isEmpty() && !mime.startsWith(QLatin1String("image/"))
+        && mime != QLatin1String("application/octet-stream"))
+        return {};
+
+    // Sniff magic bytes first so misnamed images (e.g. PNG saved as .jpg)
+    // still decode cleanly without letting QImageReader probe every plugin.
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly)) {
+        const QByteArray head = file.read(32);
+        if (head.size() >= 8 && head.startsWith(QByteArrayLiteral("\x89PNG\r\n\x1a\n")))
+            return "png";
+        if (head.size() >= 3 && static_cast<unsigned char>(head[0]) == 0xFF
+            && static_cast<unsigned char>(head[1]) == 0xD8
+            && static_cast<unsigned char>(head[2]) == 0xFF)
+            return "jpeg";
+        if (head.size() >= 6 && (head.startsWith("GIF87a") || head.startsWith("GIF89a")))
+            return "gif";
+        if (head.size() >= 12 && head.startsWith("RIFF") && head.mid(8, 4) == "WEBP")
+            return "webp";
+        if (head.size() >= 4
+            && (head.startsWith(QByteArrayLiteral("II*\0")) || head.startsWith(QByteArrayLiteral("MM\0*"))))
+            return "tiff";
+        if (head.size() >= 4 && head.startsWith("icns"))
+            return "icns";
+        if (head.size() >= 12 && head.mid(4, 4) == "ftyp") {
+            const QByteArray brand = head.mid(8, 4);
+            if (brand == "avif" || brand == "avis")
+                return "avif";
+            if (brand == "heic" || brand == "heix" || brand == "mif1" || brand == "msf1")
+                return "heic";
+        }
+        if (head.size() >= 2 && static_cast<unsigned char>(head[0]) == 0xFF
+            && static_cast<unsigned char>(head[1]) == 0x0A)
+            return "jxl";
+        if (head.size() >= 12 && head.startsWith(QByteArrayLiteral("\x00\x00\x00\x0cJXL ")))
+            return "jxl";
+        if (head.size() >= 12 && head.startsWith(QByteArrayLiteral("\x00\x00\x00\x0cjP  ")))
+            return "jp2";
+        if (head.size() >= 2 && head.startsWith("BM")
+            && (mime.startsWith(QLatin1String("image/")) || path.endsWith(QLatin1String(".bmp"), Qt::CaseInsensitive)))
+            return "bmp";
+        if (head.size() >= 4 && head[0] == 0 && head[1] == 0 && (head[2] == 1 || head[2] == 2) && head[3] == 0
+            && (mime.startsWith(QLatin1String("image/"))
+                || path.endsWith(QLatin1String(".ico"), Qt::CaseInsensitive)
+                || path.endsWith(QLatin1String(".cur"), Qt::CaseInsensitive)))
+            return "ico";
+        if (head.size() >= 2 && static_cast<unsigned char>(head[0]) == 0x1F
+            && static_cast<unsigned char>(head[1]) == 0x8B
+            && (mime == QLatin1String("image/svg+xml-compressed")
+                || path.endsWith(QLatin1String(".svgz"), Qt::CaseInsensitive)))
+            return "svgz";
+        const QByteArray trimmed = head.trimmed();
+        if ((trimmed.startsWith("<svg") || trimmed.startsWith("<?xml") || trimmed.startsWith("<!--"))
+            && (mime == QLatin1String("image/svg+xml")
+                || path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)))
+            return "svg";
+        if (head.size() >= 3 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6'
+            && (head[2] == ' ' || head[2] == '\t' || head[2] == '\n' || head[2] == '\r')
+            && mime.startsWith(QLatin1String("image/x-portable-"))) {
+            if (head[1] == '1' || head[1] == '4') return "pbm";
+            if (head[1] == '2' || head[1] == '5') return "pgm";
+            return "ppm";
+        }
+    }
+
+    // Fall back to explicit known image MIME subtypes (never unknown/non-image
+    // types, so Qt will not dlopen unrelated plugins like libqpdf).
+    if (mime == QLatin1String("image/png")) return "png";
+    if (mime == QLatin1String("image/jpeg")) return "jpeg";
+    if (mime == QLatin1String("image/gif")) return "gif";
+    if (mime == QLatin1String("image/webp")) return "webp";
+    if (mime == QLatin1String("image/bmp") || mime == QLatin1String("image/x-ms-bmp")) return "bmp";
+    if (mime == QLatin1String("image/svg+xml")) return "svg";
+    if (mime == QLatin1String("image/svg+xml-compressed")) return "svgz";
+    if (mime == QLatin1String("image/tiff")) return "tiff";
+    if (mime == QLatin1String("image/x-icon") || mime == QLatin1String("image/vnd.microsoft.icon")) return "ico";
+    if (mime == QLatin1String("image/x-xpixmap")) return "xpm";
+    if (mime == QLatin1String("image/x-xbitmap")) return "xbm";
+    if (mime == QLatin1String("image/x-tga") || mime == QLatin1String("image/x-targa")) return "tga";
+    if (mime == QLatin1String("image/vnd.wap.wbmp")) return "wbmp";
+    if (mime == QLatin1String("image/x-portable-bitmap")) return "pbm";
+    if (mime == QLatin1String("image/x-portable-graymap")) return "pgm";
+    if (mime == QLatin1String("image/x-portable-pixmap")) return "ppm";
+    if (mime == QLatin1String("image/avif")) return "avif";
+    if (mime == QLatin1String("image/heic") || mime == QLatin1String("image/heif")) return "heic";
+    if (mime == QLatin1String("image/jxl")) return "jxl";
+    if (mime == QLatin1String("image/jp2")) return "jp2";
+    if (mime == QLatin1String("image/x-icns")) return "icns";
+    if (mime.isEmpty()) {
+        if (path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)) return "svg";
+        if (path.endsWith(QLatin1String(".svgz"), Qt::CaseInsensitive)) return "svgz";
+    }
+    return {};
+}
+
 QString Thumbnails::cachePath(const QString &key, int size) const {
     return m_cache + "/" + bucketFor(size) + "/" + key;
 }
@@ -348,7 +444,11 @@ QImage Thumbnails::sharp(const QString &path, const QString &mime, int pixels, b
             rememberFailure(path, thumbModified);
         return img;
     };
-    QImageReader reader(path);
+    const QByteArray fmt = imageFormatForFile(path, mime);
+    if (fmt.isEmpty())
+        return fallback();
+    QImageReader reader(path, fmt);
+    reader.setDecideFormatFromContent(false);
     reader.setAutoTransform(true);
     if (!reader.canRead())
         return fallback();
@@ -498,16 +598,20 @@ QImage Thumbnails::generate(const QString &path, const QString &mime, int pixels
     // Common photo formats decode fastest in-process; anything Qt can't read
     // (HEIC, JPEG XL) falls through to the installed thumbnailers.
     if (mime.startsWith("image/")) {
-        QImageReader reader(path);
-        reader.setAutoTransform(true);
-        if (reader.canRead()) {
-            attempted = true;
-            const QSize full = reader.size();
-            if (full.isValid())
-                reader.setScaledSize(full.scaled(pixels, pixels, Qt::KeepAspectRatio));
-            const QImage image = reader.read();
-            if (!image.isNull())
-                return image;
+        const QByteArray fmt = imageFormatForFile(path, mime);
+        if (!fmt.isEmpty()) {
+            QImageReader reader(path, fmt);
+            reader.setDecideFormatFromContent(false);
+            reader.setAutoTransform(true);
+            if (reader.canRead()) {
+                attempted = true;
+                const QSize full = reader.size();
+                if (full.isValid())
+                    reader.setScaledSize(full.scaled(pixels, pixels, Qt::KeepAspectRatio));
+                const QImage image = reader.read();
+                if (!image.isNull())
+                    return image;
+            }
         }
     }
     if (stop && stop())
@@ -797,9 +901,11 @@ ThumbnailProvider::ThumbnailProvider(const Thumbnails *thumbnails) : m_thumbnail
     // Two dedicated cache readers so already-cached thumbnails and cached
     // previews finish immediately even when all generation slots are busy.
     m_cachePool.setMaxThreadCount(2);
+    m_cachePool.setExpiryTimeout(5000);
     // Thumbnailers are separate processes; a few at once keeps a big folder
     // filling in quickly without starving the machine.
-    m_pool.setMaxThreadCount(qBound(2, QThread::idealThreadCount() / 2, 6));
+    m_pool.setMaxThreadCount(qBound(2, QThread::idealThreadCount() / 4, 4));
+    m_pool.setExpiryTimeout(5000);
 }
 
 ThumbnailProvider::~ThumbnailProvider() {
@@ -854,10 +960,15 @@ QQuickImageResponse *ThumbnailProvider::requestImageResponse(const QString &id, 
                 if (!stopped()) {
                     const QImage thumbnail = thumbnails->cached(path);
                     if (!thumbnail.isNull()) {
-                        QImageReader reader(path);
-                        QSize original = reader.size();
-                        if (reader.transformation().testFlag(QImageIOHandler::TransformationRotate90))
-                            original.transpose();
+                        QSize original;
+                        const QByteArray fmt = Thumbnails::imageFormatForFile(path);
+                        if (!fmt.isEmpty()) {
+                            QImageReader reader(path, fmt);
+                            reader.setDecideFormatFromContent(false);
+                            original = reader.size();
+                            if (reader.transformation().testFlag(QImageIOHandler::TransformationRotate90))
+                                original.transpose();
+                        }
                         const QSize viewport(w, h);
                         if (!original.isEmpty()) {
                             if (original.width() > viewport.width() || original.height() > viewport.height())

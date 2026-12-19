@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 
 // Formatting a drive, as Omarchy's format-drive does: the whole drive
 // erased to one partition under the name given here, exFAT (which Linux,

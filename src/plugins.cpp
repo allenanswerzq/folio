@@ -1,5 +1,6 @@
 #include "plugins.h"
 #include "mounter.h"
+#include "thumbnails.h"
 #include "translator.h"
 
 #include <QCoreApplication>
@@ -155,6 +156,8 @@ Plugins::Plugins(const QString &language, const QStringList &folders, const QStr
     // cores, a hanging poll would otherwise hold up every other plugin.
     m_actions.setMaxThreadCount(32);
     m_pool.setMaxThreadCount(32);
+    m_actions.setExpiryTimeout(5000);
+    m_pool.setExpiryTimeout(5000);
     migrate();
     reload(true);
 }
@@ -1013,10 +1016,16 @@ void Plugins::migrate() {
 
 QImage PluginIconProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize) {
     const QColor color("#" + id.section('/', 0, 0));
-    QImageReader reader(QUrl::fromPercentEncoding(id.section('/', 1).toUtf8()));
     const QSize want = requestedSize.isEmpty() ? QSize(24, 24) : requestedSize;
-    reader.setScaledSize(want);
-    QImage image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const QString path = QUrl::fromPercentEncoding(id.section('/', 1).toUtf8());
+    const QByteArray fmt = Thumbnails::imageFormatForFile(path);
+    QImage image;
+    if (!fmt.isEmpty()) {
+        QImageReader reader(path, fmt);
+        reader.setDecideFormatFromContent(false);
+        reader.setScaledSize(want);
+        image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
     if (image.isNull()) {
         image = QImage(want, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);

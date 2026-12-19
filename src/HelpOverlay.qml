@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
+import QtQuick.Templates as T
 
 // Every shortcut, one keypress away (?), in groups: what it does on the
 // left, its keys as keycaps on the right. The groups flow into as many
@@ -154,7 +154,7 @@ Rectangle {
             contentHeight: content.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: FolioScrollBar { }
+            T.ScrollBar.vertical: FolioScrollBar { }
 
             ColumnLayout {
                 id: content

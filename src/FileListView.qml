@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import Folio 1.0
 
 // A folder's items one per row, as the list and each of the columns show
@@ -19,5 +19,5 @@ ListView {
     // anew, in both the list and the columns.
     reuseItems: true
     KineticScroll { target: view }
-    ScrollBar.vertical: FolioScrollBar { }
+    T.ScrollBar.vertical: FolioScrollBar { }
 }

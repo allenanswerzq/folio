@@ -8,10 +8,12 @@
 #include <QQmlApplicationEngine>
 #include <QQmlEngine>
 #include <QQmlContext>
-#include <QQuickStyle>
 #include <QUrl>
 #include <cstdio>
 #include <memory>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include "chooser.h"
 #include "dragpicture.h"
@@ -49,8 +51,10 @@ static void setUp(QGuiApplication &app) {
     app.setApplicationName("folio");
     // Settings (the chosen view) go to ~/.config/folio/folio.conf.
     app.setOrganizationName("folio");
-    app.setWindowIcon(QIcon::fromTheme("folio"));
-    QQuickStyle::setStyle("Basic");
+    // On Wayland the compositor gets the app icon from desktopFileName (.desktop);
+    // loading the scalable SVG window icon pulls in libqsvg + libQt6Svg (~650 KB PSS).
+    if (!app.platformName().startsWith(QLatin1String("wayland")))
+        app.setWindowIcon(QIcon::fromTheme("folio"));
     // Cap Qt's global pixmap cache (default 10 MB) since Folio caches thumbnails on disk.
     QPixmapCache::setCacheLimit(2048);
     // Creatable too: the column view lists each folder on the way here.
@@ -152,12 +156,26 @@ struct Session {
 };
 
 int main(int argc, char *argv[]) {
+#ifdef __GLIBC__
+    // Limit non-main malloc arenas and lower mmap/trim thresholds so transient
+    // worker allocations and closed tabs return pages to the OS promptly.
+    mallopt(M_ARENA_MAX, 2);
+    mallopt(M_MMAP_THRESHOLD, 131072);
+    mallopt(M_TRIM_THRESHOLD, 131072);
+#endif
     const bool chooser = argc > 1 && qstrcmp(argv[1], "chooser") == 0;
     // Folio draws its own themed look and reads Omarchy's fontconfig, shell.toml
     // and portal text scale directly; skip loading qtengine / portal platform themes
     // (~2 MB PSS saved, and chooser never blocks on xdg-desktop-portal startup).
     if (!qEnvironmentVariableIsSet("FOLIO_KEEP_PLATFORMTHEME"))
         qputenv("QT_QPA_PLATFORMTHEME", "generic");
+    // On Wayland, prefer Qt's built-in text-input-v3 client over the legacy fcitx5
+    // Qt plugin, which pulls in libQt6Widgets (~3.0 MB PSS). fcitx5 handles native
+    // Wayland text-input-v3 directly on compositors like Hyprland.
+    if (!qEnvironmentVariableIsSet("FOLIO_KEEP_IM_MODULE")
+        && qEnvironmentVariableIsSet("WAYLAND_DISPLAY")
+        && qEnvironmentVariable("QT_IM_MODULE").startsWith(QLatin1String("fcitx")))
+        qputenv("QT_IM_MODULE", "wayland");
     // Software Qt Quick avoids loading Mesa Gallium + LLVM (~35-42 MB PSS) and
     // starts ~30% faster while remaining pixel-identical. Respect explicit overrides.
     if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND")

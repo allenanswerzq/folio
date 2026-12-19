@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 
 // The breadcrumb path from the left edge; view buttons on the right. Back and
@@ -45,7 +45,7 @@ Rectangle {
     // lose its focus to the menu, it would hand the keyboard back to the
     // files from under the open menu.
     function openMenu(menu, button) {
-        const pane = ApplicationWindow.window ? ApplicationWindow.window.activePane : null
+        const pane = T.ApplicationWindow.window ? T.ApplicationWindow.window.activePane : null
         if (pane && pane.editingPath)
             pane.focusView()
         if (editing)
@@ -296,7 +296,7 @@ Rectangle {
             }
         }
         // First of the buttons, before those for the folder shown.
-        AbstractButton {
+        T.AbstractButton {
             id: help
             visible: bar.showsHelp
             // As wide as the buttons beside it, the ? itself smaller.
@@ -356,7 +356,7 @@ Rectangle {
             FolioMenu {
                 id: filterMenu
                 // A press on the button is left to its click, which closes it.
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
                 Repeater {
                     model: chooser ? chooser.filters : []
                     FolioMenuItem {
@@ -381,7 +381,7 @@ Rectangle {
                 : qsTr("Show as columns")
             onClicked: bar.cycleView()
         }
-        AbstractButton {
+        T.AbstractButton {
             id: sortButton
             objectName: "pathBarSortButton"
             readonly property bool active: !!sortMenuLoader.item && sortMenuLoader.item.visible
@@ -465,7 +465,7 @@ Rectangle {
             item.orders = Qt.binding(() => bar.sortOrders)
             // A press on the button it opens under is left to the button's
             // click, which closes it.
-            item.closePolicy = Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+            item.closePolicy = T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         }
     }
 

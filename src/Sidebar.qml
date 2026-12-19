@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import "Format.js" as Format
 
@@ -249,7 +249,7 @@ Rectangle {
         font.capitalization: Font.AllUppercase
     }
 
-    component PlaceRow: AbstractButton {
+    component PlaceRow: T.AbstractButton {
         id: row
         property string glyph
         property bool active: false

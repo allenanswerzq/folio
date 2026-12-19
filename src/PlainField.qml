@@ -1,10 +1,15 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 
 // A text field in Folio's look: a dark box with an accent edge while typing
 // and the hint inside it, where it stays (no floating label animation).
-TextField {
+T.TextField {
     id: field
+    implicitWidth: implicitBackgroundWidth + leftInset + rightInset
+                   || contentWidth + leftPadding + rightPadding
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+                             contentHeight + topPadding + bottomPadding)
+    verticalAlignment: TextInput.AlignVCenter
     font.family: theme.fontFamily
     font.pixelSize: Math.round(13 * theme.textScale)
     color: theme.brightForeground

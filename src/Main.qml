@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtCore
 
@@ -7,7 +7,7 @@ import QtCore
 // or two side by side (Ctrl+Alt+N splits, Ctrl+W closes the right one).
 // Each pane's path sits in the bar above its files; the sidebar follows
 // the pane used last.
-ApplicationWindow {
+T.ApplicationWindow {
     id: win
     // A file chooser's window is a dialog, the size of GTK's.
     width: chooser ? 875 : 1280
@@ -368,7 +368,13 @@ ApplicationWindow {
             id: chooserBar
             anchors.fill: parent
             active: !!chooser
-            sourceComponent: ChooserBar { pane: win.activePane }
+            source: "ChooserBar.qml"
+        }
+        Binding {
+            target: chooserBar.item
+            property: "pane"
+            value: win.activePane
+            when: chooserBar.item
         }
 
         Loader {

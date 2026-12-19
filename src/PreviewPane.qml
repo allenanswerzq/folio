@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtQuick.Window
 import "Format.js" as Format
@@ -437,7 +437,7 @@ Rectangle {
                 FolioMenu {
                     id: appsMenu
                     // A press on the button is left to its click, which closes it.
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
                     Repeater {
                         model: opensWith.apps
                         FolioMenuItem {
@@ -483,7 +483,7 @@ Rectangle {
 
         Item { Layout.fillHeight: true }
 
-        AbstractButton {
+        T.AbstractButton {
             id: openButton
             // A file chooser answers from its own bar, not by opening.
             visible: !chooser
