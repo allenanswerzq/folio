@@ -11,6 +11,7 @@
 #include <QFont>
 #include <QFontMetricsF>
 #include <QPainter>
+#include <QPainterPath>
 #include <QStringDecoder>
 #include <QDirIterator>
 #include <QFileInfo>
@@ -705,14 +706,59 @@ void Thumbnails::save(QImage image, const QString &target, const QString &path, 
 
 namespace {
 
+QImage applyCornerRadius(const QImage &src, qreal radius, qreal boxW, qreal boxH, bool crop) {
+    if (src.isNull() || radius <= 0.0 || boxW <= 0.0 || boxH <= 0.0)
+        return src;
+    QImage working = src;
+    qreal pxRadius = 0.0;
+    if (crop) {
+        // Center-crop to boxW:boxH so PreserveAspectCrop displays exact rounded corners.
+        const qreal targetAspect = boxW / boxH;
+        const qreal srcAspect = static_cast<qreal>(src.width()) / std::max(1, src.height());
+        if (srcAspect > targetAspect + 1e-4) {
+            const int cw = std::max(1, qRound(src.height() * targetAspect));
+            working = src.copy((src.width() - cw) / 2, 0, cw, src.height());
+        } else if (srcAspect < targetAspect - 1e-4) {
+            const int ch = std::max(1, qRound(src.width() / targetAspect));
+            working = src.copy(0, (src.height() - ch) / 2, src.width(), ch);
+        }
+        pxRadius = radius * (static_cast<qreal>(working.width()) / boxW);
+    } else {
+        const qreal fit = std::min(boxW / std::max(1, working.width()), boxH / std::max(1, working.height()));
+        pxRadius = fit > 0.0 ? radius / fit : 0.0;
+    }
+    if (pxRadius <= 0.25)
+        return working;
+    const qreal maxR = std::min(working.width(), working.height()) / 2.0;
+    pxRadius = std::min(pxRadius, maxR);
+
+    QImage out(working.size(), QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(0, 0, working.width(), working.height()), pxRadius, pxRadius);
+    p.setClipPath(clip);
+    p.drawImage(0, 0, working);
+    return out;
+}
+
 class ThumbnailResponse : public QQuickImageResponse {
 public:
     ThumbnailResponse() : m_cancelled(std::make_shared<std::atomic_bool>(false)) {}
+    void setRounding(qreal radius, qreal boxW, qreal boxH, bool crop) {
+        m_radius = radius;
+        m_boxW = boxW;
+        m_boxH = boxH;
+        m_crop = crop;
+    }
 
     void cancel() override { m_cancelled->store(true, std::memory_order_relaxed); }
     std::shared_ptr<std::atomic_bool> cancelled() const { return m_cancelled; }
 
     void finish(QImage image, const QString &error = {}) {
+        if (m_radius > 0.0 && !image.isNull())
+            image = applyCornerRadius(image, m_radius, m_boxW, m_boxH, m_crop);
         m_image = std::move(image);
         if (m_image.isNull())
             m_error = error.isEmpty() ? QStringLiteral("No thumbnail") : error;
@@ -726,6 +772,10 @@ public:
 
 private:
     std::shared_ptr<std::atomic_bool> m_cancelled;
+    qreal m_radius = 0.0;
+    qreal m_boxW = 0.0;
+    qreal m_boxH = 0.0;
+    bool m_crop = false;
     QImage m_image;
     QString m_error;
 };
@@ -782,7 +832,15 @@ QQuickImageResponse *ThumbnailProvider::requestImageResponse(const QString &id, 
         }
     };
 
-    const QStringList parts = id.split('/');
+    QStringList parts = id.split('/');
+    // Optional prefix: rounded/<radius>/<boxW>/<boxH>/<crop>/<inner...>
+    if (parts.size() >= 6 && parts.at(0) == QLatin1String("rounded")) {
+        response->setRounding(qBound(0.0, parts.at(1).toDouble(), 64.0),
+                              qBound(1.0, parts.at(2).toDouble(), 2048.0),
+                              qBound(1.0, parts.at(3).toDouble(), 2048.0),
+                              parts.at(4) == QLatin1String("1"));
+        parts = parts.mid(5);
+    }
 
     // cached/<width>/<height>/<modified>/<url-encoded path> only reads existing
     // disk thumbnails and image headers; run directly on the cache pool.

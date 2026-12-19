@@ -82,6 +82,8 @@ public:
     // Omarchy's display text size changes (~/.config/omarchy/shell.toml), and
     // when the desktop portal's text-scaling-factor changes.
     void followSystemFont();
+    // Chooser mode skips talking to xdg-desktop-portal while the portal starts it.
+    void setPortalTextScaleEnabled(bool enabled) { m_allowPortalScale = enabled; }
     // How much to scale text drawn for Omarchy's default size (11pt) to show
     // it at `points`, kept to what Folio's layout holds.
     static qreal textScaleFor(qreal points);
@@ -137,6 +139,7 @@ private:
     QString m_requestedFamily, m_resolvedFamily;
     qreal m_textScale = 1;
     qreal m_portalTextScale = 0;
+    bool m_allowPortalScale = true;
     bool m_followingFont = false;
     bool m_reloadFontconfig = false;
     QFileSystemWatcher m_fontWatcher;

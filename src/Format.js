@@ -104,6 +104,20 @@ function page(path, px, modified, paper, ink) {
     return "image://thumb/page/" + px + "/" + changed + "/" + hex(paper) + "/" + hex(ink) + "/" + encodeURIComponent(path)
 }
 
+// Hex color string without leading '#' for image:// URLs ("rrggbb", "aarrggbb", or "transparent").
+function colorHex(color) {
+    const s = String(color)
+    return s.startsWith("#") ? s.slice(1) : s
+}
+
+// Applies rounded corners in C++ during thumbnail decode so QML doesn't need
+// QtQuick.Effects MultiEffect + offscreen FBO layers on every tile/row.
+function rounded(url, radius, boxW, boxH, crop) {
+    if (!url || radius <= 0 || !url.startsWith("image://thumb/"))
+        return url
+    return "image://thumb/rounded/" + radius + "/" + Math.max(1, Math.round(boxW)) + "/" + Math.max(1, Math.round(boxH)) + "/" + (crop ? "1" : "0") + "/" + url.slice("image://thumb/".length)
+}
+
 // A key combination as people read it: "Ctrl + C", not "Ctrl+C".
 function keys(text) {
     return text.replace(/(\S)\+(?=\S)/g, "$1 + ")

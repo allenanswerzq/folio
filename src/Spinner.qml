@@ -1,5 +1,6 @@
 import QtQuick
-import QtQuick.Shapes
+import QtQuick.Window
+import "Format.js" as Format
 
 // A small turning arc, for work under way with no end in sight yet (a
 // search going through the folders below).
@@ -8,26 +9,16 @@ Item {
     property real size: 14
     property color color: theme.secondaryForeground
     readonly property real effectiveSize: Math.round(size * theme.textScale)
+    readonly property real dpr: Math.max(1, Screen.devicePixelRatio || 1)
     implicitWidth: effectiveSize
     implicitHeight: effectiveSize
 
-    Shape {
+    Image {
         anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: spinner.color
-            strokeWidth: 1.6
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            PathAngleArc {
-                centerX: spinner.effectiveSize / 2
-                centerY: spinner.effectiveSize / 2
-                radiusX: spinner.effectiveSize / 2 - 1
-                radiusY: spinner.effectiveSize / 2 - 1
-                startAngle: 0
-                sweepAngle: 270
-            }
-        }
+        smooth: true
+        source: spinner.visible && spinner.effectiveSize > 0
+              ? "image://glyph/spinner/" + spinner.effectiveSize + "/" + spinner.dpr.toFixed(2) + "/" + Format.colorHex(spinner.color)
+              : ""
         RotationAnimator on rotation {
             running: spinner.visible
             from: 0

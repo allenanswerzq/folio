@@ -1,7 +1,6 @@
 import QtQuick
 import Folio 1.0
 import QtQuick.Layouts
-import QtQuick.Effects
 import "Format.js" as Format
 
 // One item as a row, for the list and column views: a small picture or
@@ -93,25 +92,28 @@ Item {
 
         // The folder's arrow: pointing on (with the reading direction)
         // while it's closed, down while it's open.
-        Item {
+        Loader {
             visible: row.tree
+            active: row.tree
             Layout.rightMargin: -8
             implicitWidth: Math.round(18 * theme.textScale)
             implicitHeight: row.implicitHeight
-            Glyph {
-                visible: row.isDir
-                anchors.centerIn: parent
-                name: row.LayoutMirroring.enabled ? "back" : "forward"
-                size: 12
-                rotation: row.expanded ? (row.LayoutMirroring.enabled ? -90 : 90) : 0
-                color: arrowHover.hovered ? theme.foreground : theme.secondaryForeground
-            }
-            HoverHandler { id: arrowHover; enabled: row.isDir }
-            TapHandler {
-                enabled: row.isDir
-                // Before the row's own tap, which would select it instead.
-                grabPermissions: PointerHandler.CanTakeOverFromAnything
-                onTapped: row.toggled()
+            sourceComponent: Item {
+                Glyph {
+                    visible: row.isDir
+                    anchors.centerIn: parent
+                    name: row.LayoutMirroring.enabled ? "back" : "forward"
+                    size: 12
+                    rotation: row.expanded ? (row.LayoutMirroring.enabled ? -90 : 90) : 0
+                    color: arrowHover.hovered ? theme.foreground : theme.secondaryForeground
+                }
+                HoverHandler { id: arrowHover; enabled: row.isDir }
+                TapHandler {
+                    enabled: row.isDir
+                    // Before the row's own tap, which would select it instead.
+                    grabPermissions: PointerHandler.CanTakeOverFromAnything
+                    onTapped: row.toggled()
+                }
             }
         }
 
@@ -120,35 +122,27 @@ Item {
             opacity: row.cut ? 0.4 : 1
             implicitWidth: row.picture
             implicitHeight: row.picture
-            Image {
-                id: thumb
+            Loader {
+                id: thumbLoader
                 anchors.fill: parent
-                layer.enabled: theme.radius > 0 && status === Image.Ready
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: rowMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
-                asynchronous: true
-                // Pictures fill the square; a page (a PDF's) shows whole.
-                fillMode: row.kind === "image" || row.kind === "video" ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                 // A small picture of any file there's one of, as the tiles
                 // have; a text's opening lines would be unreadable this
                 // small, and folders and plugins' items keep their glyph.
-                source: row.isDir || row.kind === "item" || row.kind === "text" ? "" : Format.thumb(row.path, row.mime, 128, row.modified)
-                visible: status === Image.Ready
-            }
-            Rectangle {
-                id: rowMask
-                anchors.fill: parent
-                radius: Math.min(4, theme.radius)
-                visible: false
-                layer.enabled: thumb.layer.enabled
+                active: !row.isDir && row.kind !== "item" && row.kind !== "text"
+                sourceComponent: Image {
+                    anchors.fill: parent
+                    asynchronous: true
+                    // Pictures fill the square; a page (a PDF's) shows whole.
+                    readonly property bool crop: row.kind === "image" || row.kind === "video"
+                    fillMode: crop ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                    source: Format.rounded(Format.thumb(row.path, row.mime, 128, row.modified),
+                                           Math.min(4, theme.radius), row.picture, row.picture, crop)
+                    visible: status === Image.Ready
+                }
             }
             Glyph {
                 anchors.centerIn: parent
-                visible: !thumb.visible
+                visible: !(thumbLoader.item && thumbLoader.item.status === Image.Ready)
                 name: row.glyph
                 size: Math.round(16 * row.zoom)
                 color: row.isDir && !row.cut ? theme.accent : theme.secondaryForeground
@@ -168,31 +162,41 @@ Item {
         }
         // The size and date columns grow with the text, so the system's text
         // size doesn't push them into the name.
-        FolioText {
+        Loader {
             visible: row.showSize
+            active: row.showSize
             Layout.preferredWidth: Math.round(96 * theme.textScale)
-            horizontalAlignment: Text.AlignRight
-            text: row.kind === "item" ? row.extension : row.isDir ? Format.count(row.itemCount) : Format.size(row.size)
-            color: theme.secondaryForeground
-            size: 12
-            elide: Text.ElideRight
+            sourceComponent: FolioText {
+                horizontalAlignment: Text.AlignRight
+                text: row.kind === "item" ? row.extension : row.isDir ? Format.count(row.itemCount) : Format.size(row.size)
+                color: theme.secondaryForeground
+                size: 12
+                elide: Text.ElideRight
+            }
         }
-        FolioText {
+        Loader {
             visible: row.showDate
+            active: row.showDate
             Layout.preferredWidth: Math.round(96 * theme.textScale)
             Layout.leftMargin: 12
-            horizontalAlignment: Text.AlignLeft
-            text: Format.when(row.modified, translator.dateLocale)
-            color: theme.secondaryForeground
-            size: 12
-            elide: Text.ElideRight
+            sourceComponent: FolioText {
+                horizontalAlignment: Text.AlignLeft
+                text: Format.when(row.modified, translator.dateLocale)
+                color: theme.secondaryForeground
+                size: 12
+                elide: Text.ElideRight
+            }
         }
         // Points to where the next column opens.
-        Glyph {
+        Loader {
             visible: row.chevron && row.isDir
-            name: row.LayoutMirroring.enabled ? "back" : "forward"
-            size: 12
-            color: theme.secondaryForeground
+            active: row.chevron
+            sourceComponent: Glyph {
+                visible: row.isDir
+                name: row.LayoutMirroring.enabled ? "back" : "forward"
+                size: 12
+                color: theme.secondaryForeground
+            }
         }
     }
 

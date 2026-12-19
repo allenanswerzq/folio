@@ -3,6 +3,7 @@
 #include <QList>
 #include <QObject>
 #include <QQmlComponent>
+#include <QTimer>
 
 class Backend;
 class FileOps;
@@ -41,6 +42,9 @@ public:
     // FileOps while sharing the window's context.
     Q_INVOKABLE QObject *openTab(QObject *window, const QString &folder);
     Q_INVOKABLE void closeTab(QObject *window, QObject *pane);
+    // Debounced QML GC + glibc heap trim after closing tabs/splits or switching
+    // views so freed pages return to the OS.
+    Q_INVOKABLE void scheduleReclaim();
 
 private:
     struct Pane {
@@ -68,4 +72,5 @@ private:
     QQmlComponent m_pane;
     // Most recently used first.
     QList<Window> m_windows;
+    QTimer m_reclaim;
 };

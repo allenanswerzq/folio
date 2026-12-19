@@ -7,6 +7,10 @@
 #include "backend.h"
 #include "fileops.h"
 #include "foreignparent.h"
+#include "glyphprovider.h"
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 static void initQmlCache() {
     Q_INIT_RESOURCE(qmlcache_folio_core);
@@ -16,10 +20,25 @@ Windows::Windows(QQmlEngine *engine, Plugins *plugins, Places *places, QObject *
     : QObject(parent), m_engine(engine), m_plugins(plugins), m_places(places),
       m_component((initQmlCache(), engine), QUrl("qrc:/FolioUI/Main.qml")),
       m_pane(engine, QUrl("qrc:/FolioUI/FolderPane.qml")) {
+    if (m_engine && !m_engine->imageProvider("glyph"))
+        m_engine->addImageProvider("glyph", new GlyphProvider);
     // Main.qml calls windows.openSplit() and windows.closeSplit().
     engine->rootContext()->setContextProperty("windows", this);
     // Only a file chooser's windows have one.
     engine->rootContext()->setContextProperty("chooser", static_cast<QObject *>(nullptr));
+    m_reclaim.setSingleShot(true);
+    m_reclaim.setInterval(400);
+    connect(&m_reclaim, &QTimer::timeout, this, [this] {
+        if (m_engine)
+            m_engine->collectGarbage();
+#ifdef __GLIBC__
+        malloc_trim(0);
+#endif
+    });
+}
+
+void Windows::scheduleReclaim() {
+    m_reclaim.start();
 }
 
 Windows::Pane Windows::makePane(QQmlComponent &component, QQmlContext *parent, QObject *chooser) {
@@ -100,6 +119,7 @@ void Windows::close(QObject *window) {
         for (Pane &tab : w.tabs)
             release(tab);
         release(w.main);
+        scheduleReclaim();
         return;
     }
 }
@@ -129,8 +149,10 @@ QObject *Windows::openSplit(QObject *window, const QString &folder) {
 }
 
 void Windows::closeSplit(QObject *window) {
-    if (Window *w = find(window))
+    if (Window *w = find(window)) {
         release(w->split);
+        scheduleReclaim();
+    }
 }
 
 QObject *Windows::openTab(QObject *window, const QString &folder) {
@@ -156,6 +178,7 @@ void Windows::closeTab(QObject *window, QObject *pane) {
             continue;
         Pane tab = w->tabs.takeAt(i);
         release(tab);
+        scheduleReclaim();
         return;
     }
 }

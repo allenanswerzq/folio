@@ -1,7 +1,6 @@
 import QtQuick
 import Folio 1.0
-import QtQuick.Shapes
-import QtQuick.Effects
+import QtQuick.Window
 import "Format.js" as Format
 
 // One item in the grid: a preview on top, its name below. Folders are a
@@ -190,38 +189,22 @@ Item {
         }
     }
 
-    // A folder's outline: a card with a tab on its top left edge, drawn as
-    // one silhouette, its corners rounded by `r`.
-    function folderPath(r) {
-        if (r <= 0)
-            return "M4.5 88.5V0.5H46L50 6.5H123.5V88.5Z"
-        // Corners as quadratic curves: the curve renderer draws those
-        // natively (filled arcs went missing on the GPU).
-        const t = Math.min(r, 3)
-        return "M4.5 " + (88.5 - r) + "V" + (0.5 + r) + "Q4.5 0.5 " + (4.5 + r) + " 0.5"
-             + "H" + (46 - t) + "Q46 0.5 " + (46 + t * 0.6) + " " + (0.5 + t * 0.9) + "L" + (50 - t * 0.6) + " " + (6.5 - t * 0.9)
-             + "Q50 6.5 " + (50 + t) + " 6.5H" + (123.5 - r) + "Q123.5 6.5 123.5 " + (6.5 + r)
-             + "V" + (88.5 - r) + "Q123.5 88.5 " + (123.5 - r) + " 88.5H" + (4.5 + r)
-             + "Q4.5 88.5 4.5 " + (88.5 - r) + "Z"
-    }
-
     // Folders are a plain card, nothing on it; the name below says the rest.
     Component {
         id: folderArt
 
-        Shape {
+        Image {
             width: 128
             height: 92
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: tile.current || folderDrop.containsDrag ? Qt.tint(theme.folderFill, Qt.alpha(theme.accent, 0.3))
-                    : hover.hovered ? Qt.tint(theme.folderFill, Qt.alpha(theme.foreground, 0.06))
-                    : theme.folderFill
-                strokeColor: tile.current || folderDrop.containsDrag ? theme.accent : "transparent"
-                strokeWidth: folderDrop.containsDrag ? 2.5 : 1.5
-                joinStyle: tile.iconRadius > 0 ? ShapePath.RoundJoin : ShapePath.MiterJoin
-                PathSvg { path: tile.folderPath(tile.iconRadius) }
-            }
+            smooth: true
+            readonly property color fillColor: tile.current || folderDrop.containsDrag ? Qt.tint(theme.folderFill, Qt.alpha(theme.accent, 0.3))
+                : hover.hovered ? Qt.tint(theme.folderFill, Qt.alpha(theme.foreground, 0.06))
+                : theme.folderFill
+            readonly property color strokeColor: tile.current || folderDrop.containsDrag ? theme.accent : "transparent"
+            readonly property real strokeWidth: folderDrop.containsDrag ? 2.5 : 1.5
+            readonly property real dpr: Math.max(1, (Screen.devicePixelRatio || 1) * tile.zoom)
+            source: "image://glyph/folder-card/" + dpr.toFixed(2) + "/" + tile.iconRadius + "/" + strokeWidth
+                    + "/" + Format.colorHex(fillColor) + "/" + Format.colorHex(strokeColor)
         }
     }
 
@@ -242,29 +225,11 @@ Item {
                 y: (parent.height - height) / 2
                 asynchronous: true
                 fillMode: parent.crop ? Image.PreserveAspectCrop : Image.Stretch
-                source: tile.kind === "text" ? Format.page(tile.path, tile.zoom > 1 ? 512 : 256, tile.modified, theme.lighterBackground, theme.foreground)
-                                              : Format.thumb(tile.path, tile.mime, tile.zoom > 1 ? 512 : 256, tile.modified)
+                readonly property string rawSource: tile.kind === "text"
+                    ? Format.page(tile.path, tile.zoom > 1 ? 512 : 256, tile.modified, theme.lighterBackground, theme.foreground)
+                    : Format.thumb(tile.path, tile.mime, tile.zoom > 1 ? 512 : 256, tile.modified)
+                source: Format.rounded(rawSource, tile.iconRadius, parent.width, parent.height, parent.crop)
                 visible: status === Image.Ready
-                layer.enabled: tile.iconRadius > 0 && status === Image.Ready
-                // The layer is drawn before the zoom scales it, so it's made
-                // at the zoomed size to keep the bigger thumbnail's detail.
-                layer.textureSize: Qt.size(Math.ceil(width * tile.zoom * Screen.devicePixelRatio),
-                                           Math.ceil(height * tile.zoom * Screen.devicePixelRatio))
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: thumbMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
-            }
-            Rectangle {
-                id: thumbMask
-                width: thumb.width
-                height: thumb.height
-                radius: tile.iconRadius
-                visible: false
-                layer.enabled: thumb.layer.enabled
-                layer.textureSize: thumb.layer.textureSize
             }
 
             // Videos get a play mark over their frame, made when there is a frame: every other tile goes without its items.

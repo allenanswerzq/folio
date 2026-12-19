@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Format.js" as Format
 
@@ -19,12 +18,6 @@ ApplicationWindow {
     visible: true
     title: previewer.item.name || qsTr("Files")
     color: theme.darkBackground
-
-    Material.theme: theme.light ? Material.Light : Material.Dark
-    Material.accent: theme.accent
-    Material.foreground: theme.foreground
-    Material.background: theme.background
-    Material.roundedScale: theme.radius
 
     // Right-to-left languages mirror the window, its menus and tooltips
     // included: they live in the window's overlay, outside its other items.

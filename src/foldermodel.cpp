@@ -74,7 +74,8 @@ QThreadPool &FolderModel::listingPool() {
 // seen shows it in the same frame instead of an old or empty one. Each is
 // re-read in the background and only replaced when something changed.
 static QCache<QString, QVector<FolderModel::Entry>> &recentListings() {
-    static QCache<QString, QVector<FolderModel::Entry>> cache(64);
+    // Cap by total cached entries rather than folder count so huge folders don't pin tens of MB.
+    static QCache<QString, QVector<FolderModel::Entry>> cache(10000);
     return cache;
 }
 
@@ -94,7 +95,8 @@ void FolderModel::remember() {
     for (const Entry &e : m_entries)
         if (e.depth == 0)
             own->push_back(e);
-    recentListings().insert(cacheKey(), own);
+    const int cost = qMax(1, static_cast<int>(own->size()));
+    recentListings().insert(cacheKey(), own, cost);
 }
 
 bool FolderModel::sameListing(const QVector<Entry> &a, const QVector<Entry> &b) {

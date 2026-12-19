@@ -386,10 +386,10 @@ bool Theme::applyPortalTextScale(const QDBusVariant &value) {
 }
 
 void Theme::readPortalTextScale() {
-    // `folio chooser` runs with QT_QPA_PLATFORMTHEME=generic so it never talks
-    // to xdg-desktop-portal while the portal is starting it up; isolated test
+    // `folio chooser` disables portal queries so it never talks to
+    // xdg-desktop-portal while the portal is starting it up; isolated test
     // Themes (with an explicit directory) stay independent of the host portal.
-    if (!m_liveDesktop || qEnvironmentVariable("QT_QPA_PLATFORMTHEME") == QLatin1String("generic"))
+    if (!m_liveDesktop || !m_allowPortalScale)
         return;
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected())

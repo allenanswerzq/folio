@@ -28,7 +28,12 @@ FocusScope {
     // remembered between launches; the right pane of a split starts with
     // the view of the pane it was split from.
     property string viewMode: host ? host.viewMode : "columns"
-    onViewModeChanged: if (host && !closable) host.viewMode = viewMode
+    onViewModeChanged: {
+        if (host && !closable)
+            host.viewMode = viewMode
+        if (typeof windows !== "undefined" && windows)
+            windows.scheduleReclaim()
+    }
     // How big the grid's tiles are, in steps (Ctrl+= / Ctrl+- / Ctrl+0, or
     // Ctrl+scroll), shared and remembered the same way as the view.
     property real zoom: host ? host.zoom : 1
@@ -555,6 +560,7 @@ FocusScope {
         // at cold start.
         Loader {
             id: view
+            active: pane.visible
             enabled: !pane.asking
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -563,6 +569,10 @@ FocusScope {
             source: pane.viewMode === "list" ? "FolderList.qml"
                   : pane.viewMode === "columns" ? "FolderColumns.qml"
                   : "FolderGrid.qml"
+            onActiveChanged: {
+                if (!active && typeof windows !== "undefined" && windows)
+                    windows.scheduleReclaim()
+            }
             // A new view picks up the selection the old one had.
             onLoaded: {
                 if (pane.viewMode === "columns")
@@ -573,7 +583,8 @@ FocusScope {
                     item.letGo()
                 else
                     item.select(backend.folder.indexOfPath(pane.lastPath), true)
-                item.focusView()
+                if (pane.active)
+                    item.focusView()
             }
 
             // Files dropped on empty space land in this folder. The columns

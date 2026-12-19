@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import QtCore
 
@@ -25,12 +24,6 @@ ApplicationWindow {
         return activePane && activePane.paneBackend.title.length > 0 ? activePane.paneBackend.title : qsTr("Files")
     }
     color: theme.background
-
-    Material.theme: theme.light ? Material.Light : Material.Dark
-    Material.accent: theme.accent
-    Material.foreground: theme.foreground
-    Material.background: theme.background
-    Material.roundedScale: theme.radius
 
     // Right-to-left languages mirror the window, its menus and tooltips
     // included: they live in the window's overlay, outside its other items.
@@ -69,15 +62,21 @@ ApplicationWindow {
     // Always hidden by default when a window opens so folders get the full
     // width; Ctrl+E shows or hides it for the current window.
     property bool sidebarShown: false
+    property bool sidebarLoaded: false
     // Path bar sits at the bottom by default for a minimal tmux/Vim feel
     // (while the tab strip stays on top); set barAtBottom=false in folio.conf
     // or press Ctrl+Shift+B to move the path bar back to the top.
     property bool barAtBottom: true
-    onSidebarShownChanged: if (!sidebarShown && sidebar.activeFocus && activePane) activePane.focusView()
+    onSidebarShownChanged: {
+        if (sidebarShown)
+            sidebarLoaded = true
+        else if (sidebarLoader.item && sidebarLoader.item.activeFocus && activePane)
+            activePane.focusView()
+    }
     function toggleSidebar() {
         sidebarShown = !sidebarShown
         if (sidebarShown)
-            Qt.callLater(() => sidebar.focusSidebar())
+            Qt.callLater(() => { if (sidebarLoader.item) sidebarLoader.item.focusSidebar() })
         else if (activePane)
             activePane.focusView()
     }
@@ -120,13 +119,15 @@ ApplicationWindow {
             return null
         pane.parent = tabHost
         pane.anchors.fill = tabHost
-        pane.barLeft = Qt.binding(() => sidebar.visible ? sidebar.width + 1 : 0)
-        pane.visible = Qt.binding(() => win.currentPane === pane)
-        pane.enabled = Qt.binding(() => pane.visible)
+        pane.barLeft = Qt.binding(() => sidebarLoader.visible ? sidebarLoader.width + 1 : 0)
         pane.viewMode = activePane.viewMode
         pane.zoom = activePane.zoom
         tabs = tabs.concat([pane])
-        selectTab(tabs.length - 1)
+        currentTab = tabs.length - 1
+        pane.visible = Qt.binding(() => win.currentPane === pane)
+        pane.enabled = Qt.binding(() => pane.visible)
+        activePane = pane
+        pane.focusView()
         return pane
     }
     function selectTab(index) {
@@ -165,6 +166,7 @@ ApplicationWindow {
                 closing.paneBackend.togglePreview("")
             closing.visible = false
             closing.enabled = false
+            windows.scheduleReclaim()
         } else {
             windows.closeTab(win, closing)
         }
@@ -226,7 +228,8 @@ ApplicationWindow {
         const bar = chooserBar.item
         // Each pane, then its details, the same way round whichever has the
         // keyboard.
-        const stops = sidebar.visible ? [sidebar] : []
+        const sidebarItem = sidebarLoader.visible ? sidebarLoader.item : null
+        const stops = sidebarItem ? [sidebarItem] : []
         const details = []
         for (const pane of split ? [currentPane, rightPane] : [currentPane]) {
             stops.push(pane)
@@ -237,11 +240,11 @@ ApplicationWindow {
         }
         if (bar)
             stops.push(bar)
-        const here = sidebar.activeFocus ? sidebar : details.find(d => d.hasKeyboard)
+        const here = sidebarItem && sidebarItem.activeFocus ? sidebarItem : details.find(d => d.hasKeyboard)
                      ?? (bar && bar.hasKeyboard ? bar : activePane)
         const next = stops[(stops.indexOf(here) + step + stops.length) % stops.length]
-        if (next === sidebar)
-            sidebar.focusSidebar()
+        if (next === sidebarItem)
+            sidebarItem.focusSidebar()
         else if (details.includes(next))
             next.focusKeyboard()
         else if (next === bar)
@@ -300,24 +303,33 @@ ApplicationWindow {
             anchors.bottomMargin: parent.chooserHeight
             spacing: 0
 
-            Sidebar {
-                id: sidebar
-                objectName: "sidebar"
-                visible: win.sidebarShown
-                target: win.activePane ? win.activePane.paneBackend : backend
-                onFinished: win.activePane.focusView()
-                onPlaceChosen: (path) => win.activePane.startAt(path)
-                onRenameRequested: (path) => win.activePane.renameFolder(path)
-                onDeleteRequested: (path) => win.activePane.confirmDelete([path])
-                onTrashRequested: (path) => win.activePane.paneFileOps.trash([path])
-                onFormatRequested: (disk) => win.activePane.formatDrive(disk)
+            Loader {
+                id: sidebarLoader
+                active: win.sidebarLoaded
+                visible: win.sidebarShown && active
+                source: "Sidebar.qml"
                 Layout.topMargin: win.barAtBottom ? 0 : parent.parent.barHeight
                 Layout.bottomMargin: win.barAtBottom ? parent.parent.barHeight : 0
                 Layout.preferredWidth: Math.min(Math.round(160 * theme.textScale), Math.max(115, Math.round(win.width * 0.38)))
                 Layout.fillHeight: true
+                onLoaded: {
+                    item.objectName = "sidebar"
+                    item.target = Qt.binding(() => win.activePane ? win.activePane.paneBackend : backend)
+                    if (win.sidebarShown)
+                        Qt.callLater(() => { if (sidebarLoader.item && win.sidebarShown) sidebarLoader.item.focusSidebar() })
+                }
+            }
+            Connections {
+                target: sidebarLoader.item
+                function onFinished() { win.activePane.focusView() }
+                function onPlaceChosen(path) { win.activePane.startAt(path) }
+                function onRenameRequested(path) { win.activePane.renameFolder(path) }
+                function onDeleteRequested(path) { win.activePane.confirmDelete([path]) }
+                function onTrashRequested(path) { win.activePane.paneFileOps.trash([path]) }
+                function onFormatRequested(disk) { win.activePane.formatDrive(disk) }
             }
             Rectangle {
-                visible: sidebar.visible
+                visible: sidebarLoader.visible
                 Layout.topMargin: win.barAtBottom ? 0 : parent.parent.barHeight
                 Layout.bottomMargin: win.barAtBottom ? parent.parent.barHeight : 0
                 Layout.fillHeight: true
@@ -335,7 +347,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: win.currentPane === leftPane
                     enabled: visible
-                    barLeft: sidebar.visible ? sidebar.width + 1 : 0
+                    barLeft: sidebarLoader.visible ? sidebarLoader.width + 1 : 0
                     focus: true
                 }
             }

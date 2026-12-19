@@ -130,6 +130,7 @@ Item {
                     size: 12
                 }
                 Slider {
+                    id: seekBar
                     Layout.fillWidth: true
                     from: 0
                     to: Math.max(1, player.duration)
@@ -137,6 +138,30 @@ Item {
                     enabled: player.seekable
                     focusPolicy: Qt.NoFocus
                     onMoved: player.position = value
+                    background: Rectangle {
+                        x: seekBar.leftPadding
+                        y: seekBar.topPadding + seekBar.availableHeight / 2 - height / 2
+                        implicitWidth: 200
+                        implicitHeight: 4
+                        width: seekBar.availableWidth
+                        height: implicitHeight
+                        radius: Math.min(2, theme.radius)
+                        color: Qt.alpha(theme.foreground, 0.2)
+                        Rectangle {
+                            width: seekBar.visualPosition * parent.width
+                            height: parent.height
+                            radius: parent.radius
+                            color: theme.accent
+                        }
+                    }
+                    handle: Rectangle {
+                        x: seekBar.leftPadding + seekBar.visualPosition * (seekBar.availableWidth - width)
+                        y: seekBar.topPadding + seekBar.availableHeight / 2 - height / 2
+                        implicitWidth: 12
+                        implicitHeight: 12
+                        radius: 6
+                        color: seekBar.pressed ? theme.brightForeground : theme.accent
+                    }
                 }
                 FolioText {
                     text: { translator.language; return media.clock(player.duration) }
